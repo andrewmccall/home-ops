@@ -128,7 +128,8 @@ iSCSI `IET VIRTUAL-DISK`s. Metrics carry only `device`; `smartctl_device` has th
 | `DiskHealthExporterDown` / `DiskHealthNVMeMissing` | the exporter is not scraped / reports no NVMe wear | warning |
 
 The projection divides the wear left by wear per byte so far
-(`percentage_used / smartctl_device_bytes_written`) times the 7-day write rate. At the
+(`percentage_used / smartctl_device_bytes_written`) times the 7-day write rate
+from node-exporter (`node_disk_written_bytes_total`). At the
 2.5 TB a week of late 2026 (28% used, 63 TB written) it is about 450 days. A
 warning holds the Monday k3s upgrade, so a projection under 180 days does too until
 the writes drop or the drive is replaced.

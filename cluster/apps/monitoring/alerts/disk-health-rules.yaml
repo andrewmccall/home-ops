@@ -12,6 +12,9 @@ kind: PrometheusRule
 metadata:
   name: disk-health-alerts
   namespace: monitoring
+  annotations:
+    # label_replace's "$1" must reach Prometheus as written.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   groups:
     - name: disk-health
@@ -38,15 +41,17 @@ spec:
             summary: "{{ $labels.model_name }} ({{ $labels.serial_number }}) is {{ $value }}% through its rated wear"
             description: "Replace the drive soon: past 100% the controller may go read-only. Check the off-site backups are current first; see cluster/apps/monitoring/README.md#disk-health."
 
-        # Writes ran at about 2.5 TB a week in late 2026. Wear per byte so far
-        # (percentage_used / bytes_written) times the 7-day write rate gives the
-        # days left; about 450 at that rate.
+        # Wear per byte so far (percentage_used / bytes_written) times the 7-day
+        # write rate gives the days left: about 450 at the 2.5 TB a week of late
+        # 2026. The rate comes from node-exporter, which already has a week of
+        # history; deriv() of the exporter's own counter extrapolated its first
+        # minutes of samples.
         - alert: DiskWearOutProjected
           expr: |
             (
               (100 - max by (device) (smartctl_device_percentage_used))
               / (max by (device) (smartctl_device_percentage_used) / max by (device) (smartctl_device_bytes_written))
-              / max by (device) (deriv(smartctl_device_bytes_written[7d]))
+              / max by (device) (label_replace(rate(node_disk_written_bytes_total{device=~"nvme.+"}[7d]), "device", "$1", "device", "(nvme\\d+)n\\d+"))
               / 86400
               < 180
             )
