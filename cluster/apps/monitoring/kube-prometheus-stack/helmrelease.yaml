@@ -224,6 +224,14 @@ spec:
           verbs:
           - list
           - watch
+        # k3s upgrade plan status for SystemUpgradePlanFailed (alerts/system-upgrade-rules.yaml).
+        - apiGroups:
+          - upgrade.cattle.io
+          resources:
+          - plans
+          verbs:
+          - list
+          - watch
       customResourceState:
         enabled: true
         config:
@@ -763,6 +771,34 @@ spec:
                     - status
                     - lastBackupAt
                     nilIsZero: true
+            # The k3s upgrade plan's Complete condition (alerts/system-upgrade-rules.yaml):
+            # system_upgrade_plan_complete_info{plan, reason, version}. reason is Waiting
+            # outside the window, SyncJob while a job runs, Complete when done, and
+            # JobFailed when a job failed and the plan is stuck until reset.
+            - groupVersionKind:
+                group: upgrade.cattle.io
+                version: v1
+                kind: Plan
+              metricNamePrefix: system_upgrade
+              labelsFromPath:
+                plan:
+                - metadata
+                - name
+              metrics:
+              - name: plan_complete_info
+                help: The reason and target version of a system-upgrade Plan's Complete condition.
+                each:
+                  type: Info
+                  info:
+                    labelsFromPath:
+                      reason:
+                      - status
+                      - conditions
+                      - '[type=Complete]'
+                      - reason
+                      version:
+                      - status
+                      - latestVersion
       prometheus:
         monitor:
           relabelings:

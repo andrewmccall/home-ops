@@ -71,8 +71,28 @@ kubectl -n system-upgrade get jobs               # one job per attempt
 kubectl -n system-upgrade logs job/<name> -c prepare   # "NOT UPGRADING: ..." names the problem
 ```
 
+The job and its events are gone 15 minutes after it ends. Loki keeps both:
+`{namespace="system-upgrade", container="prepare"}` for the health check, and
+`{namespace="system-upgrade", container="event-logger"}` for the pod's events
+(FailedScheduling, image pulls, the deadline).
+
 The health check reads live alerts, so a firing warning holds the upgrade until
-it clears. To skip a week on purpose, leave the Renovate PR unmerged; once it is
+it clears, and the job retries it until 04:00.
+
+A failed job (`SystemUpgradePlanFailed` alerts) leaves the plan stuck: the node
+stays in `status.applying`, so the controller ignores the window, never retries on
+its own, and retries at once whenever it next re-syncs the plan (a controller
+restart or a version bump), at any hour. Once you know why it failed, reset it so
+it waits for the next Monday:
+
+```bash
+kubectl -n system-upgrade patch plan k3s-server --subresource=status --type=merge \
+  -p '{"status":{"applying":null}}'
+kubectl -n system-upgrade get plan k3s-server    # message: "current time is not within configured window"
+```
+
+Reset it before anything restarts the controller, such as a Renovate bump of
+system-upgrade-controller. To skip a week on purpose, leave the Renovate PR unmerged; once it is
 merged, set `version` in `server-plan.yaml` back to the running version
 (`kubectl get nodes` shows it).
 

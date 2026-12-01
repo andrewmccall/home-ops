@@ -8,3 +8,4 @@ resources:
   - postgres-rules.yaml
   - backup-rules.yaml
   - disk-health-rules.yaml
+  - system-upgrade-rules.yaml

@@ -10,7 +10,13 @@
 # broke has alerted. The prepare step then refuses to upgrade unless nodes are
 # Ready, every Flux Kustomization and HelmRelease is Ready, and no warning or
 # critical alert is firing (house device alerts aside). A refusal leaves the node
-# untouched, and the job retries during the window.
+# untouched, and the job retries the check until the end of the window
+# (SYSTEM_UPGRADE_JOB_ACTIVE_DEADLINE_SECONDS in kustomization.yaml).
+#
+# A job that fails leaves vecna in status.applying, and while it is there the
+# controller ignores the window: it retries only when it next re-syncs the plan (a
+# controller restart, a version bump), at any hour. SystemUpgradePlanFailed alerts;
+# cluster/README.md#watching-or-holding-a-k3s-upgrade says how to reset it.
 apiVersion: upgrade.cattle.io/v1
 kind: Plan
 metadata:

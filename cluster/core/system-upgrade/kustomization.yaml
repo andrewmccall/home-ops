@@ -8,9 +8,31 @@ resources:
   - github.com/rancher/system-upgrade-controller?ref=v0.21.1
   - server-plan.yaml
   - health-check-rbac.yaml
+  - event-logger.yaml
 images:
   - name: rancher/system-upgrade-controller
     newTag: v0.21.1@sha256:14636476f2801b9b6556dd4942f3e2371e8ac9e2b33986d5a59b742bc35f5152
+patches:
+  # Let one upgrade job run, and retry its prepare health check, for the whole
+  # 01:00-04:00 window. The default 900 s killed the job, retries and all, after 15
+  # minutes, so a single stuck attempt used up the week.
+  - target:
+      kind: ConfigMap
+      name: default-controller-env
+    patch: |
+      - op: replace
+        path: /data/SYSTEM_UPGRADE_JOB_ACTIVE_DEADLINE_SECONDS
+        value: "10800"
+  # The controller reads that ConfigMap only at start. Change this value with it, so
+  # the controller restarts and picks the change up.
+  - target:
+      kind: Deployment
+      name: system-upgrade-controller
+    patch: |
+      - op: add
+        path: /spec/template/metadata/annotations
+        value:
+          home-ops/controller-env: job-deadline-10800
 labels:
   - includeSelectors: false
     pairs:

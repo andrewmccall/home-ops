@@ -1,0 +1,89 @@
+---
+# Prints this namespace's Kubernetes events to stdout, so Vector ships them to Loki
+# and they last 30 days instead of the API server's one hour. Without it, the reason
+# an upgrade pod never started (FailedScheduling, image pull, deadline) is gone by
+# morning: {namespace="system-upgrade", container="event-logger"}.
+#
+# The image is kubectl alone, with no shell to loop in. When the API server closes
+# the watch (every 30-60 minutes) kubectl exits and the kubelet restarts it, which
+# re-prints the last hour's events. So the restart count climbs; that is expected.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: event-logger
+  namespace: system-upgrade
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: event-logger
+  namespace: system-upgrade
+rules:
+  - apiGroups: ["", "events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: event-logger
+  namespace: system-upgrade
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: event-logger
+subjects:
+  - kind: ServiceAccount
+    name: event-logger
+    namespace: system-upgrade
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: event-logger
+  namespace: system-upgrade
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: event-logger
+  template:
+    metadata:
+      labels:
+        app: event-logger
+    spec:
+      serviceAccountName: event-logger
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: event-logger
+          image: rancher/kubectl:v1.36.2@sha256:06c7a7a9772737494ae1e0c3af90f1b5385630c147e47c1c7cea92f4bed55fbe
+          args: ["events", "--namespace=system-upgrade", "--watch"]
+          env:
+            # kubectl writes its discovery cache under $HOME.
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

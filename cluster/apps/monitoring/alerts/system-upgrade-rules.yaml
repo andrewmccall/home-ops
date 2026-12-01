@@ -1,0 +1,24 @@
+---
+# The Monday k3s upgrade (cluster/core/system-upgrade/). The chart's KubePodNotReady
+# and KubeJobFailed cover a stuck or failed job while it exists; this catches the
+# state a failure leaves behind once the job is gone.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: system-upgrade-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: system-upgrade
+      rules:
+        # After a failed job the controller keeps the node in status.applying and
+        # ignores the window: no retry next Monday, but an immediate one whenever it
+        # re-syncs the plan (a controller restart, a version bump), at any hour.
+        - alert: SystemUpgradePlanFailed
+          expr: max by (plan, version) (system_upgrade_plan_complete_info{reason="JobFailed"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "k3s upgrade plan {{ $labels.plan }} to {{ $labels.version }} failed and is stuck"
+            description: "Find why in Loki: {namespace=\"system-upgrade\"} (event-logger has the pod's events, the prepare container any NOT UPGRADING). Then reset the plan so it waits for the next window: cluster/README.md#watching-or-holding-a-k3s-upgrade."
