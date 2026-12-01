@@ -1,0 +1,42 @@
+---
+# SMART health of vecna's own drives: the Crucial P2 NVMe (OS, containerd, CI runners,
+# Longhorn's fast disk with Postgres) and the IronWolf HDD at /mnt/bulk0. The host has
+# no smartctl, so the exporter brings its own and reads /dev privileged.
+# Alerts: alerts/disk-health-rules.yaml; README.md#disk-health.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: smartctl-exporter
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-smartctl-exporter
+      # renovate: datasource=helm registryUrl=https://prometheus-community.github.io/helm-charts chart=prometheus-smartctl-exporter
+      version: 0.19.2
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  values:
+    fullnameOverride: smartctl-exporter
+    image:
+      repository: prometheuscommunity/smartctl-exporter
+      tag: v0.15.0@sha256:a76e08dbf5db4781fefd1ed81c65ad46ae8d2849dae6b6d3acebcde2fc4e59d6
+    config:
+      # Only the physical drives. A scan also finds every attached Longhorn volume
+      # as an iSCSI "IET VIRTUAL-DISK" (sdb, sdc, ...); the SATA HDD enumerates
+      # before Longhorn's iSCSI logins, so it is sda.
+      device_include: '^(nvme\d+|sda)$'
+    # The chart binds a PodSecurityPolicy ClusterRole, which no longer exists.
+    rbac:
+      create: false
+    serviceMonitor:
+      enabled: true
+    resources:
+      requests:
+        cpu: 5m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

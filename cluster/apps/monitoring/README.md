@@ -14,6 +14,7 @@ deployed from this or another repository): [APPS.md](APPS.md).
 | Loki | `loki/` | Single binary, filesystem storage, 30 days. |
 | Vector agent | `vector/agent/` | DaemonSet writing straight to Loki. Skips Loki's and its own pods. |
 | mqtt-exporter | `mqtt-exporter/` | Zigbee2MQTT device state from MQTT, independent of Home Assistant. |
+| smartctl-exporter | `smartctl-exporter/` | SMART health of vecna's NVMe and HDD; [Disk health](#disk-health). |
 | Alert rules and routing | `alerts/` | |
 | OpenTelemetry collector, Tempo | `otel-collector/`, `tempo/` | OTLP in; traces to Tempo, metrics to Prometheus (`otel_`), logs to Loki ([APPS.md](APPS.md)). |
 | Postgres (CloudNativePG) | `cluster/core/cloudnative-pg/` | Every instance in any namespace is scraped; dashboard and `alerts/postgres-rules.yaml`. |
@@ -97,6 +98,47 @@ Give every new rule a `severity` and a `summary` annotation, and a `description`
 when the fix is not obvious. Before adding a rule, check that the chart's defaults
 lack it (`kubectl get prometheusrule -n monitoring`): node, pod, volume, target,
 Prometheus and Alertmanager failures are already covered.
+
+## Disk health
+
+`smartctl-exporter` (prometheus-community chart, a privileged DaemonSet with its
+own smartctl; the host has none) reads two drives on vecna:
+
+| Device | Drive | Holds |
+|---|---|---|
+| `nvme0` | Crucial P2 500 GB, `CT500P2SSD8`, rated 150 TBW | OS, containerd, CI runners, Longhorn's fast disk (prod and dev Postgres) |
+| `sda` | Seagate IronWolf 4 TB, `ST4000VN006` | `/mnt/bulk0` |
+
+Its device filter (`^(nvme\d+|sda)$`) skips the Longhorn volumes, which appear as
+iSCSI `IET VIRTUAL-DISK`s. Metrics carry only `device`; `smartctl_device` has the
+`model_name` and `serial_number`, which every alert joins in.
+
+`alerts/disk-health-rules.yaml`:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `DiskWearHigh` / `DiskWearCritical` | `smartctl_device_percentage_used` ≥ 80 / ≥ 90 for 1h | warning / critical |
+| `DiskWearOutProjected` | 100% wear under 180 days away, for 1 day | warning |
+| `DiskSpareLow` / `DiskSpareExhausted` | `smartctl_device_available_spare` within 10 points of / at or below `..._threshold` | warning / critical |
+| `DiskCriticalWarning` | `smartctl_device_critical_warning` ≠ 0 | critical |
+| `DiskSmartFailed` | `smartctl_device_smart_status` ≠ 1 (SMART overall health failed) | critical |
+| `DiskMediaErrors` | `smartctl_device_media_errors` rose in the last day | critical |
+| `DiskBadSectorsIncreasing` | HDD `Reallocated_Sector_Ct`, `Current_Pending_Sector` or `Offline_Uncorrectable` rose in the last day | warning |
+| `DiskTemperatureHigh` | above the drive's warning temperature for 30m (NVMe `op_limit_max`, 70°C; HDD 55°C) | warning |
+| `DiskHealthExporterDown` / `DiskHealthNVMeMissing` | the exporter is not scraped / reports no NVMe wear | warning |
+
+The projection divides the wear left by wear per byte so far
+(`percentage_used / smartctl_device_bytes_written`) times the 7-day write rate. At the
+2.5 TB a week of late 2026 (28% used, 63 TB written) it is about 450 days. A
+warning holds the Monday k3s upgrade, so a projection under 180 days does too until
+the writes drop or the drive is replaced.
+
+`smartctl_device_num_err_log_entries` is not alerted: on the P2 it counts millions
+of benign admin-queue "Invalid Field in Command" errors from polling.
+
+To replace a drive: check the off-site backups are current (`alerts/backup-rules.yaml`),
+then for the NVMe plan downtime for the node and Longhorn's fast disk
+(`cluster/core/longhorn/README.md`); for the HDD copy `/mnt/bulk0` off first.
 
 ## Logs
 
