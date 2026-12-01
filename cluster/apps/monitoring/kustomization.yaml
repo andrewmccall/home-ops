@@ -12,3 +12,4 @@ resources:
   - otel-collector
   - alerts
   - mqtt-exporter
+  - smartctl-exporter
