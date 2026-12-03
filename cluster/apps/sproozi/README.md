@@ -108,9 +108,10 @@ minutes. `claude-login.yaml` holds its runtime, policy (model calls only) and
 template.
 
 The task service's TLS certificate is signed by a private CA made for it whose
-key was discarded; Hermes trusts `../hermes/sproozi-tasks-ca.crt`. The certificate
-expires on 2029-11-09. To replace it, make a new CA and certificate for
-`sproozi-tasks.sproozi-system.svc`, store the certificate and key with
+key was discarded; Hermes trusts `../hermes/sproozi-tasks-ca.crt`. Both use ECDSA
+P-384 and last a year: the certificate expires on 2027-12-02, the CA a day later.
+To replace it, make a new P-384 CA and certificate for
+`sproozi-tasks.sproozi-system.svc` (and its `.svc.cluster.andrewmccall.com` name), store the certificate and key with
 `scripts/sops-set-secret.py` in `task-tls.sops.yaml` (`tls.crt`, `tls.key`), and
 replace the CA file. The bearer token is in `task-token.sops.yaml` and, as
 `SPROOZI_TASK_TOKEN`, in Hermes's Secret; rotate both together.
