@@ -5,11 +5,10 @@ Create namespace
 kubectl create namespace flux-system
 ```
 
-Add SOPS private key
+Add the SOPS private key ([Secrets (SOPS)](#secrets-sops))
 ```bash
-
 kubectl -n flux-system create secret generic sops-age \
-  --from-file=age.agekey=sops-key.txt
+  --from-file=pq.agekey="$HOME/Library/Application Support/sops/age/keys.txt"
 ```
 
 Genrate a key
@@ -38,6 +37,36 @@ kubectl label node --all k3s-upgrade=true
 
 The CloudNativePG operator is a Flux HelmRelease in `core/cloudnative-pg/`; no manual
 install is needed. Its README has the runbook for adopting a hand-installed operator.
+
+## Secrets (SOPS)
+
+Secrets in git (`*.sops.yaml`, `*.enc.yaml`, here and in the survival repo) are
+encrypted with SOPS to one **post-quantum age key** (ML-KEM-768 + X25519, age 1.3+;
+`.sops.yaml` holds its `age1pq1…` recipient). The repository is public, so a classic
+key would let anyone who copies the files today decrypt them once quantum attacks are
+practical.
+
+- **Where the private key lives:** `~/Library/Application Support/sops/age/keys.txt`
+  (sops's default path on macOS) and the `flux-system/sops-age` Secret, entry
+  `pq.agekey`. Keep a copy in the password manager: without it nothing in git can be
+  decrypted or rebuilt. The Secret is not in git; kustomize-controller loads every
+  `*.agekey` entry in it.
+- **Tools:** sops 3.12+ and age 1.3+ (`brew upgrade sops age`); Flux 2.9+ decrypts
+  post-quantum age. A file cannot be encrypted to both a post-quantum and a classic
+  recipient.
+- **Editing:** `sops <file>`, or `scripts/sops-set-secret.py`, which takes the key from
+  the cluster.
+
+### Rotating the key
+
+1. `age-keygen -o new.txt`, then add it to the cluster as another entry:
+   `kubectl -n flux-system patch secret sops-age --type=merge -p "{\"data\":{\"pq2.agekey\":\"$(base64 < new.txt | tr -d '\n')\"}}"`.
+2. Set the new recipient in `.sops.yaml` (both repos) and re-encrypt each file with a
+   fresh data key: `sops rotate -i --add-age <new> --rm-age <old> <file>`.
+3. Push, check every Kustomization is Ready, then delete the old Secret entry.
+
+Re-encrypting does not take old ciphertext out of git history. If a key may be
+exposed, also replace the secret values themselves at their providers.
 
 ## Updates and maintenance windows
 

@@ -4,7 +4,9 @@ This folder contains the base stuff needed to flash a drive and bring up an OS. 
 
 Network stuff encrupted with sops/age
 
-``` $ sops --age age16rj2w4scur86mjvs6eutq03cwlpygu3pywcedvl0rkh68vzv0dlqagqenq vars.yaml > vars.enc.yaml ```
+``` $ sops -e --filename-override os/vars.enc.yaml os/vars.yaml > os/vars.enc.yaml ```
+
+(from the repository root; `.sops.yaml` supplies the post-quantum recipient)
 
 
 # Booting servers
