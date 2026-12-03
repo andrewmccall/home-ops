@@ -7,6 +7,13 @@ metadata:
   namespace: networking
 spec:
   secretName: ingress-tls
+  # P-384 rather than the default RSA-2048, a new key each renewal. The ACME account
+  # key (Secret letsencrypt-production) is RSA-4096: cert-manager only takes RSA
+  # there, and generates 2048-bit ones unless the Secret already holds a key.
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   issuerRef:
     name: letsencrypt-production
     kind: ClusterIssuer
