@@ -188,6 +188,10 @@ spec:
 # e.g. X-Real-IP: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%". That must be on the route:
 # ClientTrafficPolicy earlyRequestHeaders run before this detection and would give the
 # cloudflared pod's address. Cloudflare ranges: https://www.cloudflare.com/ips/
+#
+# Key exchange on the external Gateway is hybrid post-quantum only (README.md): a client
+# without X25519MLKEM768 fails the TLS handshake. A Gateway takes one ClientTrafficPolicy,
+# so this shares the policy with the client-address settings.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
 metadata:
@@ -198,6 +202,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: external
+  tls:
+    ecdhCurves:
+      - X25519MLKEM768
   clientIPDetection:
     xForwardedFor:
       trustedCIDRs:

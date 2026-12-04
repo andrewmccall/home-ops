@@ -32,6 +32,20 @@ hostnames:
 DNS records follow the routes: add, change or delete a route and its records follow within
 a minute. No tunnel or DNS setting needs editing.
 
+**Key exchange.** Both Gateways prefer the hybrid post-quantum group `X25519MLKEM768`.
+`external` accepts nothing else (the ClientTrafficPolicy in `envoy-gateway/gateway.yaml`):
+its clients are the tunnel and LAN devices opening a public hostname, and when this was
+set (December 2026) all of them already negotiated it. `internal` still falls back to
+X25519 for older LAN clients. A client that lacks the group fails the handshake on
+`external` only at home, and still works away from home through Cloudflare. macOS's
+`/usr/bin/curl` is one such client; Homebrew's `curl` is not. To see who negotiates what,
+and whether anything is being refused:
+
+```promql
+sum by (pod, envoy_ssl_curve) (increase(envoy_listener_ssl_curves[14d]))
+sum by (pod) (increase(envoy_listener_ssl_connection_error[1d]))   # was 0 before the change
+```
+
 ### Making a service public
 
 Attaching a route to `external` publishes it on the internet. As a guard, `external` only
