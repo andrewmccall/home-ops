@@ -2,7 +2,8 @@
 """Set keys in a SOPS-encrypted Secret without writing plaintext to disk or the terminal.
 
 Each KEY is prompted for without echo. KEY=@/path reads the value from a file
-(for example a GitHub App private key). Existing keys in the Secret are kept.
+(for example a GitHub App private key). Everything else in the Secret is kept:
+its other keys, type, labels and annotations.
 The file is created if missing, so the Secret's name and namespace are required.
 
   python3 scripts/sops-set-secret.py --cluster-age-key \\
@@ -46,29 +47,33 @@ def main():
     if args.cluster_age_key:
         environment['SOPS_AGE_KEY'] = age_identity()
 
-    values = {}
+    secret = {'apiVersion': 'v1', 'kind': 'Secret', 'metadata': {'name': args.name, 'namespace': args.namespace}}
     if args.file.exists():
         previous = subprocess.run(['sops', '--decrypt', '--output-type', 'json', str(args.file)],
                                   env=environment, check=True, capture_output=True)
-        document = json.loads(previous.stdout)
-        if (document['metadata']['namespace'], document['metadata']['name']) != (args.namespace, args.name):
-            parser.error(f'{args.file} holds {document["metadata"]["namespace"]}/{document["metadata"]["name"]}.')
-        values = document.get('stringData', {})
+        secret = json.loads(previous.stdout)
+        if (secret['metadata']['namespace'], secret['metadata']['name']) != (args.namespace, args.name):
+            parser.error(f'{args.file} holds {secret["metadata"]["namespace"]}/{secret["metadata"]["name"]}.')
+    values = secret.setdefault('stringData', {})
+    encoded = secret.get('data', {})
 
     if not args.keys and not args.delete:
         parser.error('Name at least one KEY to set or --delete.')
     for key in args.delete:
-        if values.pop(key, None) is None:
+        if key not in values and key not in encoded:
             parser.error(f'{key} is not in {args.file}.')
+        values.pop(key, None)
+        encoded.pop(key, None)
     for spec in args.keys:
         key, _, source = spec.partition('=@')
         value = Path(source).read_text() if source else getpass.getpass(f'{args.name} {key}: ').strip()
         if not value.strip():
             parser.error(f'{key} is empty.')
         values[key] = value
+        encoded.pop(key, None)
+    if not encoded:
+        secret.pop('data', None)
 
-    secret = {'apiVersion': 'v1', 'kind': 'Secret', 'type': 'Opaque',
-              'metadata': {'name': args.name, 'namespace': args.namespace}, 'stringData': values}
     encrypted = subprocess.run(
         ['sops', '--encrypt', '--filename-override', str(args.file), '--input-type', 'json',
          '--output-type', 'yaml', '/dev/stdin'],
@@ -82,7 +87,7 @@ def main():
             os.replace(temporary, args.file)
         finally:
             temporary.unlink(missing_ok=True)
-    print(f'Saved {", ".join(sorted(values))} in {args.file} (encrypted).')
+    print(f'Saved {", ".join(sorted({*values, *encoded}))} in {args.file} (encrypted).')
 
 
 if __name__ == '__main__':
