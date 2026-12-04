@@ -49,6 +49,10 @@ spec:
                 secretKeyRef:
                   name: cloudflared-public
                   key: token
+            # Strict post-quantum: connect to Cloudflare's edge over QUIC with hybrid
+            # ML-KEM key exchange only, with no fall-back to P-256 or to HTTP/2.
+            - name: TUNNEL_POST_QUANTUM
+              value: "true"
           ports:
             - name: metrics
               containerPort: 2000

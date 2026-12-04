@@ -11,6 +11,10 @@ tunnel knows no hostnames, so nothing here changes when a service goes public: s
   rules, `kubectl -n networking rollout restart deploy/cloudflared-public`.
 - **TLS** to Envoy is verified against each request's host (`matchSNItoHost`), which the
   `*.andrewmccall.com` certificate on the Gateway covers.
+- **Post-quantum only** to Cloudflare's edge (`TUNNEL_POST_QUANTUM`): QUIC with hybrid
+  ML-KEM key exchange and no classical fall-back. It needs UDP 7844 outbound; if that is
+  blocked the connectors do not register, where they used to fall back to HTTP/2. Each
+  connection logs its `curve preferences`, which must not list `CurveP256`.
 - **DNS.** `external-dns-cloudflare` (`../external-dns/`) creates each public host's
   proxied CNAME to `<PUBLIC_TUNNEL_ID>.cfargotunnel.com` (`cluster/base/config.yaml`).
 - **Locked down.** The `cloudflared-public` NetworkPolicy lets the connectors reach only
