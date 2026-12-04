@@ -9,7 +9,8 @@
 # secret (needs the age key). It is never printed or passed on a command line.
 # Safe to re-run: an existing hook pointing at the same host is updated in place,
 # which is also how a rotated token reaches GitHub. Each hook is then pinged.
-# Needs kubectl (cluster access), gh (repo admin), jq, and sops without --token-file.
+# Needs kubectl and flux (cluster access), gh (repo admin), jq, and sops and yq without
+# --token-file.
 set -euo pipefail
 
 HOST="${FLUX_WEBHOOK_HOST:-gh-webhook.andrewmccall.com}"
@@ -24,7 +25,7 @@ token_file=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --token-file) token_file="$2"; shift 2 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -45,6 +46,10 @@ fi
 for entry in "${HOOKS[@]}"; do
   repo="${entry%%=*}"
   receiver="${entry#*=}"
+  # The path derives from the token, but a Receiver only recomputes it when it next
+  # reconciles: without this, a hook set just after a rotation gets the old path,
+  # which stops answering minutes later.
+  flux -n "$NAMESPACE" reconcile receiver "$receiver" >/dev/null
   path="$(kubectl -n "$NAMESPACE" get receiver "$receiver" -o jsonpath='{.status.webhookPath}')"
   if [[ "$path" != /hook/* ]]; then
     echo "$receiver: Receiver has no webhookPath yet (is it applied and Ready?)" >&2
