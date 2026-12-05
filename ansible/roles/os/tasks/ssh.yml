@@ -1,0 +1,13 @@
+---
+- name: ssh | make a P-384 host key
+  command: ssh-keygen -q -t ecdsa -b 384 -N '' -f /etc/ssh/ssh_host_ecdsa_p384_key
+  args:
+    creates: /etc/ssh/ssh_host_ecdsa_p384_key
+
+- name: ssh | post-quantum key exchange and P-384 host key only
+  copy:
+    src: sshd-post-quantum.conf
+    dest: /etc/ssh/sshd_config.d/50-post-quantum.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: sshd configuration changed

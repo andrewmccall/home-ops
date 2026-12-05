@@ -12,3 +12,17 @@ Then do the install:
 ```
 
 download the kubeconfig and replace 127.0.0.1 with the right host. 
+
+## SSH
+
+The `os` role (`roles/os/tasks/ssh.yml`, tag `ssh`) writes `/etc/ssh/sshd_config.d/50-post-quantum.conf`:
+
+- **Key exchange:** only `sntrup761x25519-sha512@openssh.com`, the hybrid post-quantum method.
+  A client needs OpenSSH 8.5 or later; an older one gets "no matching key exchange method found".
+- **Host key:** one ECDSA P-384 key, `/etc/ssh/ssh_host_ecdsa_p384_key`. A client that knew the
+  host by its old keys is asked to accept this one:
+
+  | Host | Fingerprint |
+  |---|---|
+  | vecna | `SHA256:ce2PEqNctqQnKdccw/7VUuX/bdAiQa7UnhaYJWllHHI` |
+  | gond | `SHA256:5ty3gYfjVIYc5UCSmqZ+DjgjO2XPDiFQltYQlV8CxPQ` |

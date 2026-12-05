@@ -26,3 +26,7 @@
 - import_tasks: unattended-upgrades.yml
   tags:
     - unattended-upgrades
+
+- import_tasks: ssh.yml
+  tags:
+    - ssh
