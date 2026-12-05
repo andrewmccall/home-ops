@@ -11,13 +11,14 @@ kubectl -n flux-system create secret generic sops-age \
   --from-file=pq.agekey="$HOME/Library/Application Support/sops/age/keys.txt"
 ```
 
-Genrate a key
+Generate a key (ECDSA P-384, like the one in use)
 ```
 flux create secret git flux-cluster \
-    --url=ssh://git@github.com/andrewmccall/home-ops
+    --url=ssh://git@github.com/andrewmccall/home-ops \
+    --ssh-key-algorithm=ecdsa --ssh-ecdsa-curve=p384
   ```
 
-put the key as a deploy key in github
+Put the key as a read-only deploy key in GitHub. Flux only reads this repository.
 
 Install Flux
 ```bash
