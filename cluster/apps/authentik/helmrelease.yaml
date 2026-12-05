@@ -32,9 +32,25 @@ spec:
             secretKeyRef:
               name: authentik-db-app
               key: password
+      # The database's CA certificate, to verify its TLS certificate against.
+      # The operator renews it in the Secret, and the mount follows.
+      volumes:
+        - name: db-ca
+          secret:
+            secretName: authentik-db-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+      volumeMounts:
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
     authentik:
       postgresql:
         host: authentik-db-rw
+        # Authentik's default is no TLS at all.
+        sslmode: verify-full
+        sslrootcert: /db-ca/ca.crt
       error_reporting:
         enabled: false
     # Group, application and provider definitions (blueprints.yaml).

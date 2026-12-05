@@ -9,7 +9,7 @@ login leaves the house.
 | Piece | Where |
 |---|---|
 | Server and worker | `helmrelease.yaml` (Docker Hub `authentik/server`) |
-| Database | `database.yaml`, a CloudNativePG `Cluster`; the operator makes `authentik-db-app` |
+| Database | `database.yaml`, a CloudNativePG `Cluster`; the operator makes `authentik-db-app`. Authentik connects over TLS and verifies the certificate against the operator's CA (`authentik-db-ca`) |
 | Groups, applications, who may use them | `blueprints.yaml`, applied by the worker |
 | Users, passwords, MFA | Authentik itself, not git (this repo is public) |
 | Secret key, akadmin bootstrap, client secrets | `secrets.sops.yaml` |
