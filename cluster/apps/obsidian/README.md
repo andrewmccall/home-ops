@@ -40,6 +40,12 @@ The first device creates the vault; the rest copy its settings with a Setup URI.
 3. Other devices: **Use a setup URI**, paste it and its passphrase. Away from home
    the phone syncs while the VPN is on.
 
+To change `OBSIDIAN_PASSWORD`: set it with `scripts/sops-set-secret.py`, push, then
+`kubectl -n obsidian rollout restart deploy/couchdb` (the init container writes the
+admins on start). Each device stops syncing until you enter the new password under
+LiveSync's **Remote Configuration**; nothing is lost meanwhile. A setup URI holds the
+password, so copy a fresh one afterwards. Last changed 2026-12-07.
+
 ## Hermes
 
 Hermes sees the vault at `/opt/data/workspace/vault` (`hermes/sandbox.yaml`), read
