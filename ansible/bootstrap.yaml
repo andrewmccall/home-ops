@@ -2,9 +2,10 @@
 - hosts: all
   vars:
     user: andrewmccall
-    github_user: andrewmccall
+    # The only keys that may log in as {{ user }}: the task below removes any other.
+    # ECDSA P-384. Add a key here before using it on a new machine.
     ssh_authorized_keys: |
-      ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDLeBpFcFmHrNeTaTSaL44tZXYvYNpv3HBEJp6sBrDKn andrewmccall
+      ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPBzGnW43KiuYpx58TQMug7YbkVTJkCIK/T5XiN76OE19AM5HwItVHeUdE/beLnO5wXoL6U2PCM9xoFTA0yQLW8ohXUfxLmvQW3lVnCuqGeII9EKFg7TT7tQxaQEf+6I3Q== andrewmccall@happy-adventure
   become: yes
   tasks:
     - name: add user
@@ -18,19 +19,11 @@
         content: "{{ user }} ALL=(ALL) NOPASSWD: ALL"
         mode: 0440
 
-    - name: add user SSH public keys
+    - name: set user SSH public keys
       ansible.posix.authorized_key:
         user: "{{ user }}"
         key: "{{ ssh_authorized_keys }}"
-        exclusive: no
-      notify: restart sshd
-
-    - name: add gh public keys
-      ansible.posix.authorized_key:
-        user: "{{ user }}"
-        key: "http://github.com/{{ github_user }}.keys"
-        exclusive: no
-      notify: restart sshd
+        exclusive: yes
 
     - name: disable SSH password authentication
       lineinfile:

@@ -26,3 +26,7 @@ The `os` role (`roles/os/tasks/ssh.yml`, tag `ssh`) writes `/etc/ssh/sshd_config
   |---|---|
   | vecna | `SHA256:ce2PEqNctqQnKdccw/7VUuX/bdAiQa7UnhaYJWllHHI` |
   | gond | `SHA256:5ty3gYfjVIYc5UCSmqZ+DjgjO2XPDiFQltYQlV8CxPQ` |
+- **Login keys:** `bootstrap.yaml` sets `authorized_keys` for the login user to exactly the keys
+  in its `ssh_authorized_keys`, ECDSA P-384, and removes any other. To log in from a new machine,
+  add its public key there and run `ansible-playbook bootstrap.yaml` from a machine that can
+  already log in. Root has no login keys.
