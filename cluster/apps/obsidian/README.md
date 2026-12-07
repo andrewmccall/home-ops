@@ -42,7 +42,7 @@ The first device creates the vault; the rest copy its settings with a Setup URI.
 
 To change `OBSIDIAN_PASSWORD`: set it with `scripts/sops-set-secret.py`, push, then
 `kubectl -n obsidian rollout restart deploy/couchdb` (the init container writes the
-admins on start). Each device stops syncing until you enter the new password under
+admins on start) and restart the bridge (see Notes). Each device stops syncing until you enter the new password under
 LiveSync's **Remote Configuration**; nothing is lost meanwhile. A setup URI holds the
 password, so copy a fresh one afterwards. Last changed 2026-12-07.
 
@@ -92,4 +92,6 @@ Lay the vault out so agents can be given part of it later:
 ## Notes
 
 - Changing `livesync.ini` needs a restart (an init container copies it in): `kubectl -n obsidian rollout restart deploy/couchdb`.
+- After any CouchDB restart, restart the bridge too: `kubectl -n hermes rollout restart deploy/livesync-bridge`. It
+  logs "RECONNECTING..." when CouchDB goes away but did not reconnect (seen 2026-12-07).
 - `setup.sh` is safe to re-run; Flux replaces the Job when it or the Secret changes.
