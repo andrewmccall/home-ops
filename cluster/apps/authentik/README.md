@@ -70,4 +70,14 @@ values apply only to an empty database; changing them later does nothing.
 
 Grafana still takes its local `admin` login. The Longhorn UI returns an error until
 Authentik is back; `kubectl -n longhorn port-forward svc/longhorn-frontend 8080:80`
-reaches it directly. Never change `AUTHENTIK_SECRET_KEY`: it signs sessions and user IDs.
+reaches it directly.
+
+## The secret key
+
+`AUTHENTIK_SECRET_KEY` signs Authentik's session cookies, and is also a master API
+token: sent as a bearer token it is accepted as the embedded outpost's account with
+access to every object. Keep it secret like an admin password. It does not derive user
+IDs (the OIDC `sub` hashes the user's ID with the install ID, which is in the database)
+and encrypts nothing stored, so changing it only logs everyone out of Authentik once.
+To change it, set a new value (`openssl rand 60 | base64`) in `secrets.sops.yaml`, push,
+and restart `authentik-server` and `authentik-worker` together. Last changed 2026-12-07.
