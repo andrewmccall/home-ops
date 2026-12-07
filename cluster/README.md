@@ -69,6 +69,41 @@ practical.
 Re-encrypting does not take old ciphertext out of git history. If a key may be
 exposed, also replace the secret values themselves at their providers.
 
+## Secrets in etcd
+
+k3s encrypts Secrets in etcd (`secrets-encryption` in `/etc/rancher/k3s/config.yaml`,
+provider `secretbox`). `sudo k3s secrets-encrypt status` on vecna shows the state.
+
+The key is in `/var/lib/rancher/k3s/server/cred/encryption-config.json` on vecna. k3s
+also stores it in etcd, encrypted with the server token
+(`/var/lib/rancher/k3s/server/token`), so restoring an etcd snapshot onto a new disk
+needs that token. Keep a copy of the token next to the SOPS key. A CA rotation
+changes only the token's `K10…` prefix, not the secret after the last colon.
+
+## Cluster CA
+
+k3s's certificate authorities are ECDSA P-384 and its service-account signing key is
+RSA-4096, replaced on 2026-12-07 with `k3s certificate rotate-ca` (k3s docs, "Rotating
+Self-Signed CA Certificates"). `scripts/k3s-rotate-ca-p384.sh` generated them. It is
+the k3s project's `rotate-default-ca-certs.sh` with three changes: P-384 and SHA-384,
+a 4096-bit service-account key, and the cross-signed root listed before the
+self-signed one in each bundle. With upstream's order an OpenSSL client that holds
+only the old root fails to verify the API server. Leaf certificates stay P-256; k3s
+offers no other.
+
+**Step 2 is not done.** The old P-256 roots and the old RSA-2048 service-account key
+are still trusted, so running pods and existing kubeconfigs kept working. To drop them:
+
+1. Restart every pod, and copy the new `/etc/rancher/k3s/k3s.yaml` from vecna into
+   `~/.kube/config`. Anything still holding only the old root or an old token breaks
+   at the next step.
+2. In `/var/lib/rancher/k3s/server/rotate-ca/tls` on vecna, cut each `*-ca.crt` down
+   to `<name>-ca.pem` followed by `<name>-root-ssigned.pem`, and `service.key` down to
+   its first key. Run `k3s certificate rotate-ca --path=/var/lib/rancher/k3s/server/rotate-ca`
+   and restart k3s.
+3. Delete `/var/lib/rancher/k3s/server/backup-before-ca-rotation-20261207` (the old CA
+   keys) and this list.
+
 ## Updates and maintenance windows
 
 Renovate opens and automerges dependency PRs; Flux applies a merge within minutes.

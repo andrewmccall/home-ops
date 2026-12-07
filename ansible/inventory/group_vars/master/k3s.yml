@@ -12,6 +12,11 @@ k3s_server:
   service-cidr: 10.43.0.0/16
   cluster-domain: cluster.andrewmccall.com
   etcd-expose-metrics: true
+  # Secrets are encrypted in etcd. On a cluster that started without it, a restart
+  # with these set is not enough: follow "Enable Secrets Encryption on an Existing
+  # Cluster" in the k3s docs (done by hand on vecna, 2026-12-07).
+  secrets-encryption: true
+  secrets-encryption-provider: secretbox
   tls-san:
     - "k8s-master"
   node-label:
