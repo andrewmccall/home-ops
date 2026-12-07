@@ -106,7 +106,8 @@ user_password=$(printf '%s' "$dec" | yq e ".user-pass" -)
 
 sed -i '' "s/NETWORK_SSID/${network_ssid}/g" $workdir/mnt/firstrun.sh
 sed -i '' "s/NETWORK_PSK/${network_password}/g" $workdir/mnt/firstrun.sh
-sed -i '' "s/USER_PASSWORD/${user_password}/g" $workdir/mnt/firstrun.sh
+# A crypt hash can contain "/", so this one uses "|" as the delimiter.
+sed -i '' "s|USER_PASSWORD|${user_password}|g" $workdir/mnt/firstrun.sh
 
 # unmount the disk, so we can boot a pi. 
 diskutil unmountDisk $device
