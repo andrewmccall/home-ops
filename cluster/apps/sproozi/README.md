@@ -33,7 +33,7 @@ Patches:
   The gateway refuses to start a capability without its credential. Model calls
   use the runs' own Claude sign-in (Claude subscription, below); pull requests use
   `capability-proxy-github-app.sops.yaml` (`app-id`, `installation-id`,
-  `private-key.pem` of the `drew-pull-request-agent` App, installed only on home-ops),
+  `private-key.pem` of the `sproozi-pr-agent` App (5699817), installed only on home-ops),
   set with `scripts/sops-set-secret.py`.
 - The certificate also names `platform.claude.com`, where the gateway forwards
   Claude Code's sign-in and token refresh in workload mode.
