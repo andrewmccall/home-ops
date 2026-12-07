@@ -33,8 +33,16 @@ patches:
         path: /spec/template/metadata/annotations
         value:
           home-ops/controller-env: job-deadline-10800
-labels:
-  - includeSelectors: false
-    pairs:
-      app.kubernetes.io/name: system-upgrade-controller
-      app.kubernetes.io/instance: system-upgrade-controller
+  # Label the controller only, not everything here. The controller copies a Plan's
+  # labels onto its job pods, and its own anti-affinity keeps any pod labelled
+  # app.kubernetes.io/name=system-upgrade-controller off its node: on one node a
+  # labelled Plan's job can never be scheduled.
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: system-upgrade-controller
+        namespace: system-upgrade
+        labels:
+          app.kubernetes.io/name: system-upgrade-controller
+          app.kubernetes.io/instance: system-upgrade-controller
