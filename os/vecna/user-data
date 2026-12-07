@@ -31,15 +31,13 @@ autoinstall:
           - gh:andrewmccall
         passwd: "$6$kW4vfBM9kGgq4hr$TFtHW7.3jOECR9UCBuw9NrdSMJETzSVoNQGcVv2y.RqRUzWDEtYhYRkGvIpB6ml1fh/fZEVIgKbSXI9L1B6xF."
         ssh_authorized_keys:
-          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM8NL5vRJzCWYvUahdXkmya55Duubbyz9D20uT6i12GV andrewmccall@happy-adventure
-          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANd6mx0yVpXjQNH401mB8GXz0u79oLpIfIY6/Ajg3+b andrewmccall@LeDesktop
+          - ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPBzGnW43KiuYpx58TQMug7YbkVTJkCIK/T5XiN76OE19AM5HwItVHeUdE/beLnO5wXoL6U2PCM9xoFTA0yQLW8ohXUfxLmvQW3lVnCuqGeII9EKFg7TT7tQxaQEf+6I3Q== andrewmccall@happy-adventure
       - name: ansible
         sudo: ALL=(ALL) NOPASSWD:ALL
         groups: users, admin
         lock_passwd: true
         ssh_authorized_keys:
-          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM8NL5vRJzCWYvUahdXkmya55Duubbyz9D20uT6i12GV andrewmccall@happy-adventure
-          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANd6mx0yVpXjQNH401mB8GXz0u79oLpIfIY6/Ajg3+b andrewmccall@LeDesktop
+          - ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPBzGnW43KiuYpx58TQMug7YbkVTJkCIK/T5XiN76OE19AM5HwItVHeUdE/beLnO5wXoL6U2PCM9xoFTA0yQLW8ohXUfxLmvQW3lVnCuqGeII9EKFg7TT7tQxaQEf+6I3Q== andrewmccall@happy-adventure
 
     # Enable password authesntication with the SSH daemon
     ssh_pwauth: false

@@ -12,10 +12,10 @@ fi
 FIRSTUSER=`getent passwd 1000 | cut -d: -f1`
 FIRSTUSERHOME=`getent passwd 1000 | cut -d: -f6`
 if [ -f /usr/lib/raspberrypi-sys-mods/imager_custom ]; then
-   /usr/lib/raspberrypi-sys-mods/imager_custom enable_ssh -k 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM8NL5vRJzCWYvUahdXkmya55Duubbyz9D20uT6i12GV andrewmccall@happy-adventure.localdomain'
+   /usr/lib/raspberrypi-sys-mods/imager_custom enable_ssh -k 'ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPBzGnW43KiuYpx58TQMug7YbkVTJkCIK/T5XiN76OE19AM5HwItVHeUdE/beLnO5wXoL6U2PCM9xoFTA0yQLW8ohXUfxLmvQW3lVnCuqGeII9EKFg7TT7tQxaQEf+6I3Q== andrewmccall@happy-adventure'
 else
    install -o "$FIRSTUSER" -m 700 -d "$FIRSTUSERHOME/.ssh"
-   install -o "$FIRSTUSER" -m 600 <(printf "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM8NL5vRJzCWYvUahdXkmya55Duubbyz9D20uT6i12GV andrewmccall@happy-adventure.localdomain") "$FIRSTUSERHOME/.ssh/authorized_keys"
+   install -o "$FIRSTUSER" -m 600 <(printf "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPBzGnW43KiuYpx58TQMug7YbkVTJkCIK/T5XiN76OE19AM5HwItVHeUdE/beLnO5wXoL6U2PCM9xoFTA0yQLW8ohXUfxLmvQW3lVnCuqGeII9EKFg7TT7tQxaQEf+6I3Q== andrewmccall@happy-adventure") "$FIRSTUSERHOME/.ssh/authorized_keys"
    echo 'PasswordAuthentication no' >>/etc/ssh/sshd_config
    systemctl enable ssh
 fi
