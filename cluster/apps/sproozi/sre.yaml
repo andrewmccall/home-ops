@@ -153,9 +153,9 @@ spec:
   # No wildcard exists: list every namespace with workloads (at most 32).
   # Add new namespaces here. Secrets and ConfigMaps are not readable resources.
   kubernetesRead:
-    namespaces: [agent-sandbox-system, ashes-ci, ashes-dev, ashes-map, ashes-prod, calico-system,
-                 cnpg-system, databases, default, flux-system, games, hermes, house, kube-system,
-                 longhorn, monitoring, networking,
+    namespaces: [agent-sandbox-system, ashes-ci, ashes-dev, ashes-map, ashes-prod, authentik,
+                 calico-system, cnpg-system, databases, default, flux-system, games, hermes, house,
+                 kube-system, longhorn, monitoring, networking, obsidian,
                  sproozi-system, system-upgrade, tigera-operator]
     resources: [pods, pods/log, events, services, deployments, replicasets, statefulsets]
   githubPullRequest:
@@ -185,9 +185,9 @@ spec:
   allowedCapabilities: [model.inference, kubernetes.read, github.pull_request]
   # Same namespaces as sre-triage.
   kubernetesRead:
-    namespaces: [agent-sandbox-system, ashes-ci, ashes-dev, ashes-map, ashes-prod, calico-system,
-                 cnpg-system, databases, default, flux-system, games, hermes, house, kube-system,
-                 longhorn, monitoring, networking,
+    namespaces: [agent-sandbox-system, ashes-ci, ashes-dev, ashes-map, ashes-prod, authentik,
+                 calico-system, cnpg-system, databases, default, flux-system, games, hermes, house,
+                 kube-system, longhorn, monitoring, networking, obsidian,
                  sproozi-system, system-upgrade, tigera-operator]
     resources: [pods, pods/log, events, services, deployments, replicasets, statefulsets]
   githubPullRequest:
@@ -231,7 +231,7 @@ spec:
     Start with the alert's namespace label; without one, look where the component
     lives: Prometheus, Alertmanager, Loki, Vector, Tempo, Grafana and node-exporter
     in monitoring; Home Assistant, Zigbee and voice in house; Envoy Gateway, DNS and
-    cert-manager in networking; Postgres in databases (operator in cnpg-system);
+    cert-manager in networking; Authentik (logins) in authentik; Obsidian sync in obsidian; Postgres in databases (operator in cnpg-system);
     Longhorn in longhorn; Flux in flux-system; Sproozi in sproozi-system; Hermes in
     hermes; k3s components in kube-system. You cannot read Secrets, ConfigMaps,
     nodes, DaemonSets, PVCs or Flux objects, and have no copy of the repository; say
