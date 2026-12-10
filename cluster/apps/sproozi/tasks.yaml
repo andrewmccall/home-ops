@@ -74,7 +74,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: tasks
-          image: ghcr.io/andrewmccall/sproozi:0.2.6@sha256:ae2255c3afc6075b8058623faddedea93dafdd0f3ddaa0deb02fbb50fc0c9542
+          image: ghcr.io/andrewmccall/sproozi:0.3.0@sha256:f2661b19cdbf6031492e245910f05cb488f4a3661c260da3a0e33fc8338a0dae
           command: [/tasks]
           env:
             - name: SPROOZI_TASK_CONFIG
