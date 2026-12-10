@@ -24,7 +24,7 @@ metadata:
   namespace: system-upgrade
 spec:
   # renovate: datasource=github-releases repos=k3s-io/k3s
-  version: v1.37.2+k3s1
+  version: v1.37.3+k3s1
   concurrency: 1
   # No cordon: with one node there is nowhere to move work, running pods keep running
   # through the k3s restart either way, and a failed upgrade would leave the only node
