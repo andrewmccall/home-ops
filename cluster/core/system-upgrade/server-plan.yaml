@@ -43,7 +43,7 @@ spec:
   serviceAccountName: system-upgrade
   prepare:
     # The upgrade image at the plan's version: Alpine with jq, wget and k3s kubectl.
-    image: rancher/k3s-upgrade
+    image: rancher/k3s-upgrade@sha256:e8c906d70d9b6a6cca440e939806daad76f5ff7324fd9615592372a6c5e65645
     command: ["/bin/sh", "-c"]
     args:
       - |
@@ -66,4 +66,4 @@ spec:
           [ -z "$firing" ] || fail "alerts firing: $firing"
           echo "Cluster is healthy; upgrading."
   upgrade:
-    image: rancher/k3s-upgrade
+    image: rancher/k3s-upgrade@sha256:e8c906d70d9b6a6cca440e939806daad76f5ff7324fd9615592372a6c5e65645
