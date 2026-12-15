@@ -14,6 +14,33 @@ patches:
       - op: add
         path: /metadata/labels/home-ops.andrewmccall.com~1public-routes
         value: "true"
+  # The webhook receiver is public, so Flux may not reach the LAN, its VLANs or VPN
+  # clients (HOME_CIDR and VPN_CIDR in cluster/base/config.yaml; this path has no
+  # variable substitution) except the API server on vecna. Its sources are all on the
+  # internet.
+  # cluster/apps/networking/README.md#making-a-service-public
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: NetworkPolicy
+      name: allow-egress
+    patch: |-
+      - op: test
+        path: /spec/egress
+        value: [{}]
+      - op: replace
+        path: /spec/egress
+        value:
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.0.0.0/16, 192.168.2.0/24]
+          - to:
+              - ipBlock:
+                  cidr: 10.0.0.250/32
+            ports:
+              - protocol: TCP
+                port: 6443
   # Keep generated Flux manifests aligned with the k3s/CoreDNS cluster domain.
   - target:
       group: apps

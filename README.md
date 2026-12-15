@@ -71,8 +71,9 @@ Once the ansible config is created the server can be started, on boot the server
 **Network**
 - One fibre WAN line into a UniFi Cloud Gateway Max (`Home`, 10.0.0.1),
   which also peers BGP with the cluster for pod and service addresses.
-- Nothing is reachable from the internet directly: no port forwards, UPnP off. Public
-  hosts come in through Cloudflare tunnels to the cluster's `external` Gateway
+- No port forwards and UPnP off. The one thing listening on the internet is the
+  gateway's own WireGuard VPN for remote users (UDP 51820, clients on 192.168.2.0/24).
+  Public hosts come in through Cloudflare tunnels to the cluster's `external` Gateway
   (`cluster/apps/networking/`).
 - UniFi access points (U6 Mesh and others) for Wi-Fi.
 

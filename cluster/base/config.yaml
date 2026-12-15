@@ -11,6 +11,11 @@ data:
   # The home network (one subnet, no VLANs); NetworkPolicies use it for the few
   # pods the LAN may reach directly.
   LAN_CIDR: 10.0.0.0/23
+  # Remote users on the gateway's WireGuard VPN ("Home"), routed like LAN clients.
+  VPN_CIDR: 192.168.2.0/24
+  # The LAN and any VLAN added beside it: keep new networks inside 10.0.0.0/16, so the
+  # egress rules for public namespaces cover them (networking/README.md).
+  HOME_CIDR: 10.0.0.0/16
   # The Envoy Gateways (apps/networking/envoy-gateway); Calico advertises them over BGP.
   INTERNAL_GATEWAY_IP: 10.44.0.20
   EXTERNAL_GATEWAY_IP: 10.44.0.21
