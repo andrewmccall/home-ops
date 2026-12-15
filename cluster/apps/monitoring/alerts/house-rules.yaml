@@ -113,3 +113,24 @@ spec:
             severity: warning
           annotations:
             summary: "Zigbee device {{ $labels.topic | reReplaceAll \"^zigbee2mqtt_\" \"\" }} battery at {{ $value }}%"
+
+    # Link quality falls across the mesh when 2.4 GHz Wi-Fi moves over Zigbee's channel
+    # (network-rules.yaml, WifiOverlapsZigbee). The daily average normally stays within
+    # a few points; it fell from about 160 to 138 in December 2026 when it did.
+    - name: zigbee-link-quality
+      interval: 5m
+      rules:
+        - record: zigbee:linkquality:avg
+          expr: avg(mqtt_linkquality{topic=~"zigbee2mqtt_.*"})
+
+        - alert: ZigbeeLinkQualityDropped
+          expr: |
+            avg_over_time(zigbee:linkquality:avg[1d])
+              < 0.9 * avg_over_time(zigbee:linkquality:avg[14d] offset 1d)
+          for: 6h
+          labels:
+            severity: warning
+            blocks_upgrade: "false"
+          annotations:
+            summary: "Zigbee link quality averaged {{ $value | printf \"%.0f\" }} today, over 10% below the previous two weeks"
+            description: "Look for interference on Zigbee channel 11 (2405 MHz): a Wi-Fi radio on 2.4 GHz channel 1-3 (WifiOverlapsZigbee), a new device near the coordinator on vecna, or a router device gone offline."
