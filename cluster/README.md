@@ -189,6 +189,16 @@ new manifests. It also checks the actual controller addresses. The GitHub workfl
 Application configurations should use `service.namespace.svc` for in-cluster DNS
 when a full absolute DNS name is unnecessary.
 
+Pods search only the cluster suffixes, not the LAN's DHCP search domain
+(`andrewmccall.com`, set in UniFi). k3s gives pods `/etc/rancher/k3s/resolv.conf`
+(`k3s_pod_resolv_conf`, written by `ansible/cluster/k3s.yaml`): the host's nameservers
+with no search line. Cloudflare answers "no records" for names that do not exist under
+`andrewmccall.com`, and musl-based images (Home Assistant) stop at that answer, so with
+the LAN domain in the search list `pypi.org` failed as `pypi.org.andrewmccall.com`.
+Single-label LAN names such as `gond` still resolve from pods: the gateway answers them.
+Rerun `ansible/cluster/k3s.yaml` if the LAN's nameservers change; pods created after that
+get the new file.
+
 The root `flux-system/kustomization.yaml` includes the generated controller overlay
 and a Flux `base` Kustomization. That Kustomization manages `cluster/base`, including
 the app/controller dependency definitions and SOPS-encrypted cluster settings.
