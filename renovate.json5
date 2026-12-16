@@ -78,6 +78,16 @@
       "matchPackageNames": ["timberio/vector"],
       "enabled": false
     },
+    // Images that must not have a digest pinned onto them:
+    // - timberio/vector: as above; another manager pinned it into the tag too (#1729).
+    // - rancher/k3s-upgrade: system-upgrade-controller adds the Plan's version as the
+    //   tag only when the image is a bare name. A digest would run whatever k3s that
+    //   digest holds, not the Plan's version.
+    {
+      "matchPackageNames": ["timberio/vector", "rancher/k3s-upgrade"],
+      "matchUpdateTypes": ["pinDigest"],
+      "enabled": false
+    },
     {
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true
