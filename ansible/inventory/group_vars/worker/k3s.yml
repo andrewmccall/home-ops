@@ -2,5 +2,6 @@
 k3s_control_node: no
 
 k3s_agent:
+  resolv-conf: "{{ k3s_pod_resolv_conf }}"
   node-label:
     - "k3s-upgrade=true"

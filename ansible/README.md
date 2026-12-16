@@ -11,7 +11,9 @@ Then do the install:
     ansible-playbook playbooks/all.yaml
 ```
 
-download the kubeconfig and replace 127.0.0.1 with the right host. 
+`cluster/k3s.yaml` saves the admin kubeconfig to `~/.kube/config` on the machine running
+it, with the server set to `https://vecna:6443` (the first host in `master`). The file it
+replaces is kept next to it as a timestamped backup.
 
 ## SSH
 

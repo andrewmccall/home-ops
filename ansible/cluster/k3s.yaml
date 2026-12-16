@@ -14,5 +14,72 @@
       fail:
         msg: "Abort."
       when: run_confirmation != "Y"
+
+    # The resolver file for pods (k3s_pod_resolv_conf): the host's upstream nameservers,
+    # without its search domains. Read from the file k3s would otherwise use:
+    # systemd-resolved's upstream list when /etc/resolv.conf points at its local stub.
+    # The kubelet reads it for each new pod, so a later rerun picks up nameserver
+    # changes without a restart.
+    - name: pod resolv.conf | find systemd-resolved's upstream list
+      stat:
+        path: /run/systemd/resolve/resolv.conf
+      register: resolved_upstream
+
+    - name: pod resolv.conf | read the host's resolver config
+      slurp:
+        src: "{{ '/run/systemd/resolve/resolv.conf' if resolved_upstream.stat.exists else '/etc/resolv.conf' }}"
+      register: host_resolv_conf
+
+    - name: pod resolv.conf | pick the upstream nameservers
+      set_fact:
+        pod_nameservers: >-
+          {{ host_resolv_conf.content | b64decode | regex_findall('(?m)^\s*nameserver\s+(\S+)')
+             | reject('match', '^(127\.|::1$)') | list }}
+
+    - name: pod resolv.conf | check there is a nameserver
+      assert:
+        that: pod_nameservers | length > 0
+        fail_msg: "No non-loopback nameserver in {{ host_resolv_conf.source }}"
+
+    - name: pod resolv.conf | ensure its directory exists
+      become: yes
+      file:
+        path: "{{ k3s_pod_resolv_conf | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: pod resolv.conf | write it
+      become: yes
+      copy:
+        dest: "{{ k3s_pod_resolv_conf }}"
+        mode: "0644"
+        content: |
+          # Managed by ansible/cluster/k3s.yaml: the host's nameservers, no search domains.
+          {% for ns in pod_nameservers %}
+          nameserver {{ ns }}
+          {% endfor %}
   roles:
     - xanmanning.k3s
+
+  # Save the admin kubeconfig on the machine running the playbook, pointing at the first
+  # control node instead of 127.0.0.1. The previous file is kept as a timestamped backup.
+  post_tasks:
+    - name: kubeconfig | read the admin kubeconfig
+      become: yes
+      slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_admin_kubeconfig
+      delegate_to: "{{ groups['master'][0] }}"
+      run_once: true
+
+    - name: kubeconfig | save it locally
+      become: no
+      copy:
+        content: >-
+          {{ k3s_admin_kubeconfig.content | b64decode
+             | replace('https://127.0.0.1:6443', 'https://' ~ groups['master'][0] ~ ':6443') }}
+        dest: "{{ lookup('env', 'HOME') }}/.kube/config"
+        mode: "0600"
+        backup: yes
+      delegate_to: localhost
+      run_once: true
