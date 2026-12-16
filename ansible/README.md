@@ -1,14 +1,21 @@
 #ansible
 
-First get all the requirements, you may need to do this with a --force.
+Ansible 15 (ansible-core 2.22) needs Python 3.13 or later, and community.general 14 needs
+ansible-core 2.19 or later. Set up a virtualenv in this directory, then install the roles
+and collections. `--force` replaces ones already installed, so a version bump in
+`requirements.yaml` takes effect; without it, an older copy stays.
 
-``` ansible-galaxy install -r requirements.yaml ```
+```sh
+python3.13 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/ansible-galaxy install -r requirements.yaml --force
+```
 
-Then do the install:
+Then run a playbook:
 
-``` 
-    export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
-    ansible-playbook playbooks/all.yaml
+```sh
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+.venv/bin/ansible-playbook all.yaml
 ```
 
 `cluster/k3s.yaml` saves the admin kubeconfig to `~/.kube/config` on the machine running

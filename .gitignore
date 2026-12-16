@@ -12,4 +12,5 @@ kubeconfig
 
 .DS_Store
 
-.venv__pycache__/
+.venv/
+__pycache__/
