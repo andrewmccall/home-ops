@@ -1,0 +1,7 @@
+---
+# Settings for the Helm charts k3s installs itself (/var/lib/rancher/k3s/server/manifests).
+# k3s rewrites those HelmCharts on start; a HelmChartConfig with the same name overrides them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway-api-crd.yaml
