@@ -60,3 +60,26 @@
           {% endfor %}
   roles:
     - xanmanning.k3s
+
+  # Save the admin kubeconfig on the machine running the playbook, pointing at the first
+  # control node instead of 127.0.0.1. The previous file is kept as a timestamped backup.
+  post_tasks:
+    - name: kubeconfig | read the admin kubeconfig
+      become: yes
+      slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_admin_kubeconfig
+      delegate_to: "{{ groups['master'][0] }}"
+      run_once: true
+
+    - name: kubeconfig | save it locally
+      become: no
+      copy:
+        content: >-
+          {{ k3s_admin_kubeconfig.content | b64decode
+             | replace('https://127.0.0.1:6443', 'https://' ~ groups['master'][0] ~ ':6443') }}
+        dest: "{{ lookup('env', 'HOME') }}/.kube/config"
+        mode: "0600"
+        backup: yes
+      delegate_to: localhost
+      run_once: true
