@@ -10,6 +10,12 @@
 # lines an hour. Turning forceConflicts off here gives the job what the fixed script
 # (klipper-helm 8cad7c80, shipped in k3s v1.37.4) passes, so this can stay after that
 # upgrade, or be removed.
+#
+# failurePolicy repeats k3s's own "retry": a HelmChartConfig without it defaults to
+# "reinstall", which overrides the chart's setting. On 2026-12-16 that made the fixed
+# upgrade uninstall the release and install it again. The CRDs carry
+# helm.sh/resource-policy: keep, so they and every Gateway and route survived, but a
+# failed upgrade should retry, not uninstall.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -17,3 +23,4 @@ metadata:
   namespace: kube-system
 spec:
   forceConflicts: false
+  failurePolicy: retry
