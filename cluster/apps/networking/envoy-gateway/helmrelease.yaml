@@ -12,7 +12,7 @@ spec:
     spec:
       chart: gateway-helm
       # renovate: datasource=docker image=docker.io/envoyproxy/gateway-helm
-      version: v1.10.0
+      version: 1.10.1
       sourceRef:
         kind: HelmRepository
         name: envoyproxy
