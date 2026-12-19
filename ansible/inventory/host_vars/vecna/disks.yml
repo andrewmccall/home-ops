@@ -1,0 +1,19 @@
+---
+# Every drive Longhorn stores volumes on (role disks; cluster/core/longhorn/README.md).
+#   name    the Longhorn disk, and the mount: /mnt/<name>
+#   device  /dev/disk/by-id path: has the serial number, so a moved cable changes nothing
+#   tag     what a StorageClass's diskSelector matches
+# An entry with `path` and no `device` is a folder on the system drive.
+longhorn_disks:
+  - name: default-disk-cb821d9e3c8e34dc # Longhorn's own name for it
+    path: /var/lib/longhorn/
+    tag: ssd
+  - name: bulk0 # Seagate IronWolf 4 TB
+    device: /dev/disk/by-id/ata-ST4000VN006-3CW104_ZW6456Q6
+    tag: hdd
+  - name: scratch0 # HPE/Micron SSD 240 GB
+    device: /dev/disk/by-id/ata-MK000240GWEZF_172619346F62
+    tag: scratch
+  - name: scratch1 # HPE/Micron SSD 240 GB
+    device: /dev/disk/by-id/ata-MK000240GWEZF_172619346C84
+    tag: scratch

@@ -1,18 +1,23 @@
 ---
-# Scratch space for jobs on the SSD (e.g. the Ashes map rebuild's planetiler-tmp).
-# Delete, so the volume goes with its claim, and in the "scratch" group, which has no
-# recurring jobs: never snapshotted or backed up off-site.
+# vecna's two spare SSDs (Longhorn disks scratch0 and scratch1, tag scratch), for heavy
+# writes and data that can be rebuilt: CI runners, map work. Keeps those writes off the
+# NVMe that etcd and the databases share. Delete, so the volume goes with its claim, and in
+# the "scratch" group, which has no recurring jobs: never snapshotted or backed up off-site.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
   name: longhorn-scratch
+  annotations:
+    # A class's parameters can't be changed: let Flux delete and recreate it. Volumes that
+    # already exist are not affected.
+    kustomize.toolkit.fluxcd.io/force: enabled
 provisioner: driver.longhorn.io
 allowVolumeExpansion: true
 reclaimPolicy: Delete
 volumeBindingMode: Immediate
 parameters:
   numberOfReplicas: "1"
-  diskSelector: "ssd"
+  diskSelector: "scratch"
   staleReplicaTimeout: "30"
   fsType: "ext4"
   recurringJobSelector: '[{"name":"scratch","isGroup":true}]'

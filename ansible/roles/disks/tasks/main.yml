@@ -1,0 +1,42 @@
+---
+- name: disks | mount each drive
+  include_tasks: drive.yml
+  loop: "{{ longhorn_disks | default([]) | selectattr('device', 'defined') }}"
+  loop_control:
+    loop_var: disk
+    label: "{{ disk.name }}"
+
+- name: disks | read Longhorn's disks
+  command: k3s kubectl -n longhorn get nodes.longhorn.io {{ inventory_hostname }} -o json
+  register: longhorn_node
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: disks | Longhorn is not running yet
+  debug:
+    msg: "No Longhorn node {{ inventory_hostname }}: run disks.yaml again once Flux has installed Longhorn."
+  when: longhorn_node.rc != 0
+
+# Only path and tag are ours: anything else set on a disk in Longhorn stays.
+- name: disks | set the disks in Longhorn
+  command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - longhorn
+      - patch
+      - nodes.longhorn.io
+      - "{{ inventory_hostname }}"
+      - --type=merge
+      - -p
+      - "{{ {'spec': {'disks': {item.name: current | combine(wanted)}}} | to_json }}"
+  vars:
+    disks_now: "{{ (longhorn_node.stdout | from_json).spec.disks }}"
+    current: "{{ disks_now[item.name] | default({'diskType': 'filesystem', 'allowScheduling': true, 'evictionRequested': false, 'storageReserved': 0}) }}"
+    wanted: "{{ {'path': item.path | default('/mnt/' ~ item.name), 'tags': [item.tag]} }}"
+  when: longhorn_node.rc == 0 and current | combine(wanted) != current
+  loop: "{{ longhorn_disks | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"

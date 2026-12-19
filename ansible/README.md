@@ -22,6 +22,21 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 it, with the server set to `https://vecna:6443` (the first host in `master`). The file it
 replaces is kept next to it as a timestamped backup.
 
+## Drives
+
+`disks.yaml` (role `disks`) sets up every drive Longhorn uses, from the list in
+`inventory/host_vars/vecna/disks.yml`. Each data drive gets one ext4 partition, mounted at
+`/mnt/<name>` by its serial number, and its path and tag in Longhorn.
+
+- **To add a drive:** add it to the list and run `.venv/bin/ansible-playbook disks.yaml`. It
+  formats only a completely blank drive and stops on anything else, so wipe a used one first.
+- **A missing drive doesn't stop the host booting** (`nofail`). Its empty mount folder is
+  locked (`chattr +i`), so Longhorn can't start a stand-in disk on the system drive, as it did
+  for `bulk0` on 2026-12-19. k3s waits up to 30 seconds for the drives before it starts.
+- **Removing a drive from the list changes nothing on the host.** Evict its volumes in Longhorn,
+  remove the disk there, then the `/etc/fstab` line.
+- On a new host, run it again once Flux has installed Longhorn.
+
 ## SSH
 
 The `os` role (`roles/os/tasks/ssh.yml`, tag `ssh`) writes `/etc/ssh/sshd_config.d/50-post-quantum.conf`:
