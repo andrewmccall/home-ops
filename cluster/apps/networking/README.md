@@ -95,6 +95,73 @@ Calico, so kubelet probes, API-server webhook calls and `kubectl port-forward` n
 rule. A new namespace copies the `default` pattern; a new app needing LAN access gets
 its own policy scoped to its pods. `kube-system`, `calico-system` and `games` have none.
 
+## Wi-Fi channels
+
+Every access point radio is on a fixed channel, set by hand in the UniFi app, and
+UniFi's nightly channel optimiser (Network, Settings, WiFi) is off. Keep this table in
+step when a channel changes:
+
+| AP | 2.4 GHz | 5 GHz | 6 GHz |
+| --- | --- | --- | --- |
+| Ground Floor (U7 Pro XGS, wired) | 6, 20 MHz | 48, 80 MHz | auto, 160 MHz |
+| Garage (U6 Mesh, wired) | 11, 20 MHz | 36, 80 MHz | |
+| Top Floor (U6 Mesh, wireless mesh off Ground Floor) | 11, 20 MHz | auto (follows Ground Floor) | |
+
+- **2.4 GHz: channels 6 and 11 only, 20 MHz.** Zigbee2MQTT is on Zigbee channel 11
+  (2405 MHz), inside Wi-Fi channel 1. In December 2026 the optimiser kept moving
+  radios onto channel 1 and Zigbee link quality fell from about 160 to 138.
+- **5 GHz: no radar (DFS) channels**, so 36-48 or 149-165, up to 80 MHz. On a DFS
+  channel a radar detection switches the radio off for 30 minutes or more; the Garage
+  was on 124 and dropped its clients that way. Top Floor's 5 GHz carries its mesh
+  uplink, so it stays on auto and follows Ground Floor.
+- **6 GHz may stay on auto**: it has no radar channels and no Zigbee.
+- The 14 December 2026 scan found neighbours weak (-80 to -90 dBm), and the 149-165
+  block 43% busy at the Garage, which is why it uses 36.
+
+UniFi Poller (`monitoring/unpoller`) reports the live channels, and
+`monitoring/alerts/network-rules.yaml` alerts on Wi-Fi over Zigbee
+(`WifiOverlapsZigbee`), a radar channel (`WifiOnRadarChannel`) and an access point
+offline; `ZigbeeLinkQualityDropped` (`house-rules.yaml`) catches the effect. They reach
+Hermes and do not hold the k3s upgrade. No agent can change a channel: Hermes and
+Sproozi recommend one, and you set it in the UniFi app.
+
+## UniFi keys
+
+A UniFi API key has its admin's rights, and the narrowest role that can change
+anything is Full Management of the whole Network app (firewall, VPN and Wi-Fi
+passwords included). So each key comes from an admin made for it:
+
+| Admin | Role | Key | Held by | Secret |
+| --- | --- | --- | --- | --- |
+| `home-ops-readonly` | Network: View Only; nothing else | `unpoller` | UniFi Poller | `monitoring/unpoller-unifi` |
+| `home-ops-network` | Network: Full Management; nothing else | `external-dns` | external-dns (LAN DNS records) and `scripts/configure-unifi-pod-routing.py` | `networking/external-dns-unifi-secret` |
+
+To make an admin and its key:
+
+1. Sign in to the gateway at `https://10.0.0.1` as the owner. In UniFi OS, open
+   **Admins & Users** and create the admin: **Restrict to local access only**, a
+   username and a password from your password manager, **Role: Custom** with
+   **Network** set as in the table and every other application and UniFi OS setting
+   *None*.
+2. Sign out, and sign in at `https://10.0.0.1` as the new admin.
+3. Open **Network**, then **Settings > Control Plane > Integrations**, and **Create API
+   Key**, named after the service that will hold it. UniFi shows it only once.
+4. Put it straight into the SOPS secret from the repository root; the script prompts
+   without echo and never writes the key in plain text:
+
+   ```sh
+   python3 scripts/sops-set-secret.py cluster/apps/monitoring/unpoller/unifi-key.sops.yaml monitoring unpoller-unifi UNIFI_API_KEY
+   # Replaces only that key in the existing Secret, so it must decrypt it first:
+   python3 scripts/sops-set-secret.py --cluster-age-key cluster/apps/networking/external-dns/external-dns-unifi-secret.sops.yaml networking external-dns-unifi-secret UNIFI_API_KEY
+   ```
+
+If **Integrations** offers no key to a View Only admin, UniFi Poller can sign in with
+that admin's username and password (`UP_UNIFI_DEFAULT_USER` and `UP_UNIFI_DEFAULT_PASS`
+in place of `UP_UNIFI_DEFAULT_API_KEY`). Once a replaced key's service works
+(`kubectl -n networking logs deploy/external-dns-unifi -c webhook`), delete the old
+key under Integrations, signed in as the admin that made it. Deleting an admin revokes
+all its keys.
+
 ## UniFi asymmetric pod TCP
 
 The node and home clients share `10.0.0.0/23`. A client sends traffic for a pod

@@ -1,0 +1,81 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Grafana's MCP server: Prometheus and Loki queries for Sproozi's SRE runs (README.md).
+# It holds no Grafana credential. Every call must carry its own Grafana token
+# (Authorization: Bearer), which it forwards to Grafana, so a caller can do only what
+# its Grafana role allows; Sproozi's is a Viewer service account. Only the Prometheus
+# and Loki tools are served, and no write tools.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mcp-grafana
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts chart=app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  values:
+    controllers:
+      mcp-grafana:
+        containers:
+          app:
+            image:
+              repository: grafana/mcp-grafana
+              tag: 2.5.0@sha256:fcdba8b0cbab05b26699f4d22747d44616da3e5258fb4d8a47342d73fdd95ebd
+            command:
+              - /app/mcp-grafana
+              - --transport=streamable-http
+              - --address=0.0.0.0:8000
+              - --enabled-tools=prometheus,loki
+              - --disable-write
+              - --require-user-credentials
+              - --log-tool-calls
+              # Refuse queries that would scan too much rather than run them.
+              - --prometheus-guardrail-mode=enforce
+              - --loki-guardrail-mode=enforce
+            env:
+              GRAFANA_URL: http://grafana.monitoring.svc.cluster.${DOMAIN}
+              GRAFANA_FORWARD_HEADERS: Authorization
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8000
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+        pod:
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
+    service:
+      app:
+        controller: mcp-grafana
+        ports:
+          http:
+            port: 8000
+    persistence:
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

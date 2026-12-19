@@ -9,7 +9,8 @@
 # the Sunday 00:00-06:00 automerge of images Renovate cannot date, so anything those
 # broke has alerted. The prepare step then refuses to upgrade unless nodes are
 # Ready, every Flux Kustomization and HelmRelease is Ready, and no warning or
-# critical alert is firing (house device alerts aside). A refusal leaves the node
+# critical alert is firing (house device alerts, and any labelled
+# blocks_upgrade: "false", aside). A refusal leaves the node
 # untouched, and the job retries the check until the end of the window
 # (SYSTEM_UPGRADE_JOB_ACTIVE_DEADLINE_SECONDS in kustomization.yaml).
 #
@@ -61,6 +62,7 @@ spec:
           ip=$(k -n monitoring get svc kube-prometheus-stack-alertmanager -o jsonpath='{.spec.clusterIP}')
           firing=$(wget -qO- "http://$ip:9093/api/v2/alerts?active=true&silenced=false&inhibited=false" | jq -r '.[]
             | select(.labels.severity == "critical" or .labels.severity == "warning")
+            | select(.labels.blocks_upgrade != "false")
             | select(.labels.alertname | test("^(Watchdog|InfoInhibitor|ZigbeeDeviceOffline|ZigbeeBatteryLow|HeatingZoneUnavailable|VoiceSatelliteOffline)$") | not)
             | .labels.alertname' | sort -u | tr '\n' ' ')
           [ -z "$firing" ] || fail "alerts firing: $firing"

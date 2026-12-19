@@ -14,6 +14,8 @@ deployed from this or another repository): [APPS.md](APPS.md).
 | Loki | `loki/` | Single binary, filesystem storage, 30 days. |
 | Vector agent | `vector/agent/` | DaemonSet writing straight to Loki. Skips Loki's and its own pods. |
 | mqtt-exporter | `mqtt-exporter/` | Zigbee2MQTT device state from MQTT, independent of Home Assistant. |
+| Grafana MCP server | `mcp-grafana/` | Prometheus and Loki queries for Sproozi's SRE runs, at `mcp-grafana.${DOMAIN}` (LAN only). Holds no credential: each call brings a Grafana token, Viewer for Sproozi ([sproozi README](../sproozi/README.md#prometheus-and-loki)). |
+| UniFi Poller | `unpoller/` | Access points, radios (channel, utilisation, retries), clients and WAN from the UniFi gateway (`unpoller_*`), with a view-only key. Wi-Fi alerts are in `alerts/network-rules.yaml`; the channels and keys in [networking/README.md](../networking/README.md#wi-fi-channels). |
 | smartctl-exporter | `smartctl-exporter/` | SMART health of vecna's NVMe and HDD; [Disk health](#disk-health). |
 | Alert rules and routing | `alerts/` | |
 | OpenTelemetry collector, Tempo | `otel-collector/`, `tempo/` | OTLP in; traces to Tempo, metrics to Prometheus (`otel_`), logs to Loki ([APPS.md](APPS.md)). |
@@ -91,7 +93,7 @@ goes nowhere; a dead man's switch would notice a broken channel.
 | `severity` | Meaning |
 |---|---|
 | `critical` | Something people rely on is down |
-| `warning` | Needs attention; blocks the Monday k3s upgrade (`cluster/core/system-upgrade/`) |
+| `warning` | Needs attention; blocks the Monday k3s upgrade (`cluster/core/system-upgrade/`) unless labelled `blocks_upgrade: "false"`, for problems outside the cluster such as Wi-Fi |
 | `info`, `none` | Inhibition and dashboards only |
 
 Give every new rule a `severity` and a `summary` annotation, and a `description`
