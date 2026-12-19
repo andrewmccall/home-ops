@@ -105,7 +105,7 @@ admits `house` and `monitoring`, and Home Assistant and Music Assistant admit th
 Calico, so kubelet probes, API-server webhook calls and `kubectl port-forward` need no
 rule. A new namespace copies the `default` pattern; a new app needing LAN access gets
 its own policy scoped to its pods. `kube-system` and `calico-system` have none. `games`
-admits only Bedrock (UDP 19132) from the LAN and the VPN (`${VPN_CIDR}`), and may not
+admits only Bedrock (TCP 19132, UDP 19133) from the LAN and the VPN (`${VPN_CIDR}`), and may not
 reach either.
 
 ## UniFi asymmetric pod TCP

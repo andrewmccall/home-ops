@@ -19,8 +19,11 @@ spec:
         - ipBlock:
             cidr: ${VPN_CIDR}
       ports:
-        - protocol: UDP
+        # Joining (HTTP), then gameplay.
+        - protocol: TCP
           port: 19132
+        - protocol: UDP
+          port: 19133
   egress:
     # Mojang's downloads and cluster DNS; nothing on the LAN.
     - to:
