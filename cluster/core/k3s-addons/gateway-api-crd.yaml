@@ -1,0 +1,26 @@
+---
+# k3s's bundled Gateway API CRD chart (kube-system/gateway-api-crd) is where this cluster
+# gets the Gateway API CRDs; Envoy Gateway's copy is turned off (cluster/crds/envoy-gateway).
+#
+# k3s v1.37.3's chart sets takeOwnership and forceConflicts. takeOwnership forces
+# client-side apply, and klipper-helm v0.14.0-build20261106 then still passes
+# --force-conflicts=true (its "SERVER_SIDE == ^false$" check never matches), which Helm
+# rejects: "forceConflicts enabled when serverSideApply disabled". The upgrade from
+# bundle v1.6.3 to v1.7.0 failed every few seconds from 2026-11-02, about 6,000 k3s log
+# lines an hour. Turning forceConflicts off here gives the job what the fixed script
+# (klipper-helm 8cad7c80, shipped in k3s v1.37.4) passes, so this can stay after that
+# upgrade, or be removed.
+#
+# failurePolicy repeats k3s's own "retry": a HelmChartConfig without it defaults to
+# "reinstall", which overrides the chart's setting. On 2026-12-16 that made the fixed
+# upgrade uninstall the release and install it again. The CRDs carry
+# helm.sh/resource-policy: keep, so they and every Gateway and route survived, but a
+# failed upgrade should retry, not uninstall.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: gateway-api-crd
+  namespace: kube-system
+spec:
+  forceConflicts: false
+  failurePolicy: retry

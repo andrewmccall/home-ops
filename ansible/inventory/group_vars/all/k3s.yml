@@ -8,3 +8,10 @@ k3s_registration_address: k8s-master
 k3s_release_version: v1.37.3+k3s1
 k3s_etcd_datastore: true
 k3s_use_unsupported_config: true
+
+# Pods get this resolver file instead of the host's: the host's upstream nameservers
+# with no search domains. The LAN's DHCP search domain (andrewmccall.com) is under
+# Cloudflare, which answers "no records" (NOERROR) for names that do not exist, and
+# musl-based images such as Home Assistant stop at that answer: with ndots:5, pypi.org
+# was looked up as pypi.org.andrewmccall.com and failed. Written by cluster/k3s.yaml.
+k3s_pod_resolv_conf: /etc/rancher/k3s/resolv.conf

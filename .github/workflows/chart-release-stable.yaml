@@ -41,7 +41,7 @@ jobs:
       if: steps.filter.outputs.addedOrModified == 'true'
       uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       with:
-        version: v4.3.2
+        version: v4.3.3
 
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       if: steps.filter.outputs.addedOrModified == 'true'
@@ -81,7 +81,7 @@ jobs:
 
     - name: Create commit
       if: steps.filter.outputs.addedOrModified == 'true'
-      uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7
+      uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
       with:
         push_options: --force
         commit_message: Auto-generate chart README [no ci]
@@ -117,7 +117,7 @@ jobs:
     - name: Install Helm
       uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       with:
-        version: v4.3.2
+        version: v4.3.3
 
     - name: Run chart-releaser
       uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957 # v1.9.0

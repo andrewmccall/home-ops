@@ -1,4 +1,4 @@
-ansible
+ansible==15.1.0
 ansible-lint
 openshift
 pyunifi

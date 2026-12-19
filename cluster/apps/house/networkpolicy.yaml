@@ -73,3 +73,42 @@ spec:
     - from:
         - ipBlock:
             cidr: ${LAN_CIDR}
+---
+# Home Assistant is published on the internet, so the house namespace may not reach
+# the LAN, its VLANs or VPN clients, except the three pods whose job is LAN devices (lan-devices, below).
+# Everything else (cluster services, the internet) stays open. Rules for public
+# namespaces: cluster/apps/networking/README.md#making-a-service-public.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: no-lan
+  namespace: house
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - ${HOME_CIDR}
+              - ${VPN_CIDR}
+---
+# Home Assistant (and its code-server sidecar) controls the LAN's devices, Music
+# Assistant streams to its players, and ESPHome flashes devices over the air.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lan-devices
+  namespace: house
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/controller
+        operator: In
+        values: [home-assistant, music-assistant, esphome]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: ${HOME_CIDR}

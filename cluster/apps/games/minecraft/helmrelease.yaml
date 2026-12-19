@@ -14,7 +14,7 @@ spec:
     spec:
       chart: app-template
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts chart=app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -38,7 +38,7 @@ spec:
               # The image downloads this server version at startup. Pinned so a release
               # is a git change that restarts the pod; LATEST only updated on restarts.
               # renovate: datasource=custom.minecraft-bedrock depName=bedrock-server versioning=loose
-              VERSION: "1.26.70.3"
+              VERSION: "1.26.71.1"
             # UDP has no TCP probe; mc-monitor is the image's own HEALTHCHECK.
             probes:
               startup:

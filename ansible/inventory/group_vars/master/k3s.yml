@@ -11,6 +11,7 @@ k3s_server:
   cluster-cidr: 10.42.0.0/16
   service-cidr: 10.43.0.0/16
   cluster-domain: cluster.andrewmccall.com
+  resolv-conf: "{{ k3s_pod_resolv_conf }}"
   etcd-expose-metrics: true
   # Secrets are encrypted in etcd. On a cluster that started without it, a restart
   # with these set is not enough: follow "Enable Secrets Encryption on an Existing

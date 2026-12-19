@@ -55,6 +55,17 @@ accepts routes from namespaces labelled for it, so both are needed:
    `house` (Home Assistant), `flux-system` (the GitHub webhook) and the game's namespaces
    (labelled in their own repository).
 2. The route's `parentRefs` names the `external` Gateway.
+3. The namespace may not open connections to the LAN, so a compromised public service
+   cannot reach the devices at home: an egress NetworkPolicy allows `0.0.0.0/0` except
+   `${HOME_CIDR}` (the LAN and any VLAN beside it, 10.0.0.0/16) and `${VPN_CIDR}`.
+   Cluster services, internal routes and the internet stay reachable, because pod,
+   Service and Gateway addresses are outside those ranges. A new VLAN must be carved
+   from 10.0.0.0/16, or these rules will not cover it. Pods that must
+   reach the LAN get their own policy: in `house`, `lan-devices` lets Home Assistant,
+   Music Assistant and ESPHome through. `flux-system` also allows the API server on
+   vecna (10.0.0.250:6443); the API is otherwise blocked too, as `kubernetes.default`
+   leads to vecna's LAN address. The game's namespaces need the same rule in their own
+   repository; until then they can reach the LAN.
 
 Without the label the route is refused, and nothing is published:
 
@@ -93,7 +104,9 @@ admits `house` and `monitoring`, and Home Assistant and Music Assistant admit th
 (`${LAN_CIDR}`) for discovery and players. Traffic from the node is always allowed by
 Calico, so kubelet probes, API-server webhook calls and `kubectl port-forward` need no
 rule. A new namespace copies the `default` pattern; a new app needing LAN access gets
-its own policy scoped to its pods. `kube-system`, `calico-system` and `games` have none.
+its own policy scoped to its pods. `kube-system` and `calico-system` have none. `games`
+admits only Bedrock (UDP 19132) from the LAN and the VPN (`${VPN_CIDR}`), and may not
+reach either.
 
 ## UniFi asymmetric pod TCP
 

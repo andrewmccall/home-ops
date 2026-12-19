@@ -1,13 +1,13 @@
 ---
 collections:
   - name: community.general
-    version: 13.5.2
+    version: 14.1.0
   - name: community.docker
-    version: 5.4.1
+    version: 5.4.2
   - name: community.kubernetes
     version: 2.0.1
   - name: community.sops
-    version: 2.5.1
+    version: 2.5.2
 
 roles:
   - src: xanmanning.k3s

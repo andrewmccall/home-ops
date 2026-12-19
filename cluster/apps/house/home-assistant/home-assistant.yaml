@@ -13,7 +13,7 @@ spec:
     spec:
       chart: app-template
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts chart=app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -29,7 +29,7 @@ spec:
               # Docker Hub, the project's official copy: the only registry Renovate gets release
               # dates from (with a token, for repos over 1,000 tags); see renovate.json5.
               repository: homeassistant/home-assistant
-              tag: 2026.12.0@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6
+              tag: 2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
             probes:
               startup: {enabled: true, port: 8123, spec: {periodSeconds: 10, failureThreshold: 60}}
               readiness: {enabled: true, port: 8123}
@@ -48,7 +48,7 @@ spec:
           code-server:
             image:
               repository: codercom/code-server
-              tag: 4.146.0@sha256:fc708b18f6c613b5a9d00f1d1801e58376d3df9c5b5de77f5c02d67b711f99c9
+              tag: 4.150.0@sha256:7d9dc40e24bc3629179e3faf6902b3878b2947897e1c0ffa57e4f9b4fe201ceb
             probes:
               startup: {enabled: true, port: 12321, spec: {periodSeconds: 10, failureThreshold: 30}}
               readiness: {enabled: true, port: 12321}
@@ -74,7 +74,7 @@ spec:
             image:
               repository: rhasspy/wyoming-whisper
               # renovate: datasource=docker rhasspy/wyoming-whisper
-              tag: 3.10.1@sha256:58aa3cd23339e8afec8c5b0107c0a1b540ed7497b4c86e64a694d1482ec02074
+              tag: 3.12.0@sha256:02221f39679d361139c410a092641e0eade7e1f8692925825ffda2053b5453f3
             probes:
               startup: {enabled: true, port: 10300, spec: {periodSeconds: 10, failureThreshold: 60}}
               readiness: {enabled: true, port: 10300}
@@ -89,7 +89,7 @@ spec:
             image:
               repository: rhasspy/wyoming-piper
               # renovate: datasource=docker rhasspy/wyoming-piper
-              tag: 2.5.5@sha256:9b15f47149d15cca372ab198bd7968b48489fde40e5908c906236f748f969839
+              tag: 2.5.6@sha256:a86442a16da39a9d791953905ca15957a577fcb5fb3b3fcf61bdb2a3ef8e790f
             probes:
               startup: {enabled: true, port: 10200, spec: {periodSeconds: 10, failureThreshold: 60}}
               readiness: {enabled: true, port: 10200}
