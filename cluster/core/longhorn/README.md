@@ -22,11 +22,10 @@ mount and its tag. `ansible-playbook disks.yaml` mounts the drives and sets the 
 Longhorn, which keeps them in its own `Node` object, where Flux can't reach. To add a drive, see
 `ansible/README.md#drives`.
 
-The two scratch SSDs are second-hand (HPE MK000240GWEZF, 8.4 years of running time, under 5 TB
-written each), fitted 2026-12-19. They are separate disks, not a mirror: a volume is on one of
-them, and is lost if that one fails. **Only put data there that can be rebuilt.** They don't share
-the `ssd` tag, because Longhorn picks between disks with the same tag by free space, and would
-put databases on them and CI on the NVMe.
+The two scratch SSDs (HPE MK000240GWEZF, fitted 2026-12-19) are separate disks, not a mirror, and
+`longhorn-scratch` volumes are never backed up: **only put data there that can be rebuilt.** They
+have their own tag because Longhorn picks between disks with the same tag by free space: sharing
+`ssd` would put CI's writes, about four fifths of all the NVMe got, back beside the databases.
 
 ## Volumes moved to the hdd by hand
 
