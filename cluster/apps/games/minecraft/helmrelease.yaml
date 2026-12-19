@@ -39,7 +39,11 @@ spec:
               # is a git change that restarts the pod; LATEST only updated on restarts.
               # renovate: datasource=custom.minecraft-bedrock depName=bedrock-server versioning=loose
               VERSION: "1.26.71.1"
-            # UDP has no TCP probe; mc-monitor is the image's own HEALTHCHECK.
+              # Every player's gameplay shares this UDP port. Not 19132, Mojang's default:
+              # Helm drops one of two Service ports that differ only in protocol.
+              SERVER_UDP_PORTS: "19133"
+            # mc-monitor is the image's own HEALTHCHECK. It asks over loopback, so it
+            # passes even when players cannot reach the server.
             probes:
               startup:
                 enabled: true
@@ -69,9 +73,14 @@ spec:
     service:
       app:
         controller: minecraft
-        ports: 
+        # Bedrock 1.26.50+ (NetherNet): players join over HTTP on TCP 19132, then play
+        # over UDP.
+        ports:
           server:
             port: 19132
+            protocol: TCP
+          gameplay:
+            port: 19133
             protocol: UDP
         annotations:
           external-dns.alpha.kubernetes.io/hostname: "minecraft.${DOMAIN}"
