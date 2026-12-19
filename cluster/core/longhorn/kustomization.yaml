@@ -12,3 +12,5 @@ resources:
   - recurring-jobs.yaml
   - storageclass-hdd.yaml
   - storageclass-scratch.yaml
+  - storageclass-map.yaml
+  - storageclass-build.yaml

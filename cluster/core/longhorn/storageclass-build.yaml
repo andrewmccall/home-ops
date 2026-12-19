@@ -1,0 +1,19 @@
+---
+# The build SSD (Longhorn disk "build0", tag build), for CI runners and other jobs that
+# write a lot and keep nothing. It keeps those writes off the NVMe that etcd and the
+# databases share. Delete, and in the "scratch" group, which has no recurring jobs.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-build
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  diskSelector: "build"
+  dataLocality: "disabled"
+  staleReplicaTimeout: "30"
+  fsType: "ext4"
+  recurringJobSelector: '[{"name":"scratch","isGroup":true}]'

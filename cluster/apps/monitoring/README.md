@@ -102,14 +102,19 @@ Prometheus and Alertmanager failures are already covered.
 ## Disk health
 
 `smartctl-exporter` (prometheus-community chart, a privileged DaemonSet with its
-own smartctl; the host has none) reads two drives on vecna:
+own smartctl; the host has none) reads four drives on vecna:
 
 | Device | Drive | Holds |
 |---|---|---|
 | `nvme0` | Crucial P2 500 GB, `CT500P2SSD8`, rated 150 TBW | OS, containerd, CI runners, Longhorn's fast disk (prod and dev Postgres) |
-| `sda` | Seagate IronWolf 4 TB, `ST4000VN006` | `/mnt/bulk0` |
+| `sda` to `sdc`, in port order | Seagate IronWolf 4 TB, `ST4000VN006` | `/mnt/bulk0` |
+| ″ | HPE/Micron SSD 240 GB, `MK000240GWEZF` | `/mnt/map0`: the Ashes map |
+| ″ | HPE/Micron SSD 240 GB, `MK000240GWEZF` | `/mnt/build0`: CI and job scratch |
 
-Its device filter (`^(nvme\d+|sda)$`) skips the Longhorn volumes, which appear as
+The SATA names follow the board's ports, so they change when a cable moves: go by the
+`model_name` and `serial_number` in the alert (`cluster/core/longhorn/README.md` has the SSDs').
+
+Its device filter (`^(nvme\d+|sd[abc])$`) skips the Longhorn volumes, which appear as
 iSCSI `IET VIRTUAL-DISK`s. Metrics carry only `device`; `smartctl_device` has the
 `model_name` and `serial_number`, which every alert joins in.
 

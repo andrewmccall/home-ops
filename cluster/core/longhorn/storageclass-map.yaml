@@ -1,0 +1,20 @@
+---
+# The Ashes map's SSD (Longhorn disk "map0", tag map), for map data that needs many
+# small reads: the planet copy split by area, and the finished hexes. All of it can be
+# rebuilt from the planet file on bulk0, so it is never snapshotted or backed up.
+# Retain, so deleting a claim doesn't throw away hours of work.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-map
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  diskSelector: "map"
+  dataLocality: "disabled"
+  staleReplicaTimeout: "30"
+  fsType: "ext4"
+  recurringJobSelector: '[{"name":"bulk-none","isGroup":true}]'

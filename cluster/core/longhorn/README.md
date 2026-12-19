@@ -1,18 +1,41 @@
 # Longhorn storage
 
-vecna has two Longhorn disks, chosen by tag:
+vecna has four Longhorn disks, chosen by tag:
 
 | Disk | Path | Tag | Class | For |
 | --- | --- | --- | --- | --- |
 | `default-disk-…` | `/var/lib/longhorn/` (NVMe) | `ssd` | `longhorn` (default), `longhorn-scratch` | Everything with random I/O: Home Assistant, Zigbee2MQTT, Mosquitto, game databases, Minecraft |
 | `bulk0` | `/mnt/bulk0` (4 TB IronWolf, 5400 rpm) | `hdd` | `longhorn-hdd`, `longhorn-hdd-scratch` | Large, rebuildable or append-mostly data |
+| `map0` | `/mnt/map0` (240 GB SATA SSD) | `map` | `longhorn-map` | The Ashes map's split planet copy and finished hexes |
+| `build0` | `/mnt/build0` (240 GB SATA SSD) | `build` | `longhorn-build` | CI runners and job scratch: heavy writes, nothing kept |
 
 The default class selects `ssd` (`persistence.defaultDiskSelector` in `helmrelease.yaml`), so a
 new volume never lands on the spinning disk by accident. `longhorn-hdd` has one replica, `Retain`,
 and sits outside the `daily-snapshot` group. For job scratch claims (the Ashes map rebuild) use `longhorn-scratch` (SSD) or
-`longhorn-hdd-scratch`: both delete the volume with its claim and are never snapshotted
+`longhorn-hdd-scratch`, or `longhorn-build` for heavy writes: all delete the volume with its claim and are never snapshotted
 or backed up. On `longhorn` a scratch volume still attached at 03:00/03:30 is
 snapshotted and sent off-site.
+
+## The two SATA SSDs
+
+Two HPE MK000240GWEZF (Micron 5100 MAX) drives, fitted 2026-12-19, second-hand with 8.4 years
+of running time and under 5 TB written each. Two separate disks, not a mirror, and
+neither is backed up: **put only data on them that can be rebuilt.** Both run firmware HPGH,
+which fixes a slowdown after 65,535 power-on hours.
+
+| Disk | Serial number |
+| --- | --- |
+| `map0` | `172619346F62` |
+| `build0` | `172619346C84` |
+
+They have their own tags so that nothing lands on them by accident (`ssd` is the NVMe).
+
+**Git does not record the disks themselves.** `scripts/longhorn-add-disk.sh <serial> <name> <tag>`,
+run as root on vecna, formats an empty drive, mounts it by UUID and adds it to the Longhorn
+node. They mount with `nofail`, so vecna boots without them, and the empty mount folder is
+immutable (`chattr +i`). Without that, Longhorn starts an empty stand-in disk on the root
+filesystem when a drive is missing, as it did for `bulk0` on 2026-12-19. `/mnt/bulk0` itself is
+not locked yet: do it the next time the drive is unmounted.
 
 ## Volumes moved to the hdd by hand
 
@@ -52,7 +75,7 @@ for that bucket only.
 - Encryption at rest is Cloudflare's, with keys Cloudflare manages. R2 has no
   customer-managed keys, and Longhorn cannot send the per-request keys of SSE-C, so
   client-side encryption would need a gateway in front of the bucket.
-- Not backed up: `longhorn-hdd` volumes (`bulk-none`: the ashes map, rebuilt weekly from
+- Not backed up: `longhorn-hdd` and `longhorn-map` volumes (`bulk-none`: the ashes map, rebuilt from
   OSM), Prometheus (`no-snapshots`), the scratch classes, and the `snapshot-only` volumes below. Detached
   volumes are skipped.
 
