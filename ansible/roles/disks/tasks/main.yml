@@ -37,6 +37,11 @@
     current: "{{ disks_now[item.name] | default({'diskType': 'filesystem', 'allowScheduling': true, 'evictionRequested': false, 'storageReserved': 0}) }}"
     wanted: "{{ {'path': item.path | default('/mnt/' ~ item.name), 'tags': [item.tag]} }}"
   when: longhorn_node.rc == 0 and current | combine(wanted) != current
+  # Longhorn refuses a second disk while it is still registering the first.
+  register: patched
+  until: patched.rc == 0
+  retries: 12
+  delay: 5
   loop: "{{ longhorn_disks | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
