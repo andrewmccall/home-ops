@@ -48,8 +48,8 @@ histogram_quantile(0.95, sum by (le) (
 ```
 
 The **Envoy Clusters** dashboard picks a route by namespace and name. Every request is
-also an access log line in Loki, with the route, upstream, status, timing and the
-client address:
+also an access log line in Loki, with the route, the path without its query string,
+upstream, status, timing and the client address:
 
 ```logql
 {namespace="networking", container="envoy"} | json | route_name=~"httproute/my-app/.*" | response_code >= 500
