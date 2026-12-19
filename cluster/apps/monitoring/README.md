@@ -108,7 +108,7 @@ own smartctl; the host has none) reads four drives on vecna:
 |---|---|---|
 | `nvme0` | Crucial P2 500 GB, `CT500P2SSD8`, rated 150 TBW | OS, containerd, CI runners, Longhorn's fast disk (prod and dev Postgres) |
 | `sda` to `sdc`, in port order | Seagate IronWolf 4 TB, `ST4000VN006` | `/mnt/bulk0` |
-| ″ | Two HPE/Micron 240 GB SSDs, `MK000240GWEZF` | `/mnt/scratch0`, `/mnt/scratch1`: CI and map work |
+| ″ | Two HPE/Micron 240 GB SSDs, `MK000240GWEZF` | `/mnt/scratch0`, `/mnt/scratch1`: Prometheus, Loki, Tempo, CI and map work |
 
 The SATA names follow the board's ports, so they change when a cable moves: go by the
 `model_name` and `serial_number` in the alert (`ansible/inventory/host_vars/vecna/disks.yml` lists them).

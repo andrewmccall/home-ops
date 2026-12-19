@@ -6,7 +6,7 @@ vecna has four Longhorn disks in three groups, chosen by tag:
 | --- | --- | --- | --- | --- |
 | `default-disk-…` | `/var/lib/longhorn/` (NVMe) | `ssd` | `longhorn` (default) | Everything with random I/O: Home Assistant, Zigbee2MQTT, Mosquitto, game databases, Minecraft |
 | `bulk0` | `/mnt/bulk0` (4 TB IronWolf, 5400 rpm) | `hdd` | `longhorn-hdd`, `longhorn-hdd-scratch` | Large, rebuildable or append-mostly data |
-| `scratch0`, `scratch1` | `/mnt/scratch0`, `/mnt/scratch1` (two 240 GB SATA SSDs) | `scratch` | `longhorn-scratch` | CI runners, map work: heavy writes and data that can be rebuilt |
+| `scratch0`, `scratch1` | `/mnt/scratch0`, `/mnt/scratch1` (two 240 GB SATA SSDs) | `scratch` | `longhorn-scratch` | Prometheus, Loki, Tempo, CI runners, map work: heavy writes, and data we can lose |
 
 The default class selects `ssd` (`persistence.defaultDiskSelector` in `helmrelease.yaml`), so a
 new volume never lands on the spinning disk by accident. `longhorn-hdd` has one replica, `Retain`,
@@ -23,23 +23,27 @@ Longhorn, which keeps them in its own `Node` object, where Flux can't reach. To 
 `ansible/README.md#drives`.
 
 The two scratch SSDs (HPE MK000240GWEZF, fitted 2026-12-19) are separate disks, not a mirror, and
-`longhorn-scratch` volumes are never backed up: **only put data there that can be rebuilt.** They
+`longhorn-scratch` volumes are never backed up: **only put data there that can be rebuilt or lost.** They
 have their own tag because Longhorn picks between disks with the same tag by free space: sharing
 `ssd` would put CI's writes, about four fifths of all the NVMe got, back beside the databases.
 
-## Volumes moved to the hdd by hand
+## Volumes moved by hand
 
-These existed before `longhorn-hdd`, and a StatefulSet's volume claim template can't change
-class, so they were moved on 2026-11-02 by setting the Longhorn volume's `diskSelector` to
-`hdd` (`scripts/longhorn-move-volume.sh`). **Git does not record this.** If one of these claims
-is deleted and recreated, it comes back on the ssd; move it again with the script.
+These were made on the default class, and a StatefulSet's volume claim template can't change
+class, so they were moved by changing the Longhorn volume's `diskSelector`:
+`scripts/longhorn-move-volume.sh <pv name> <tag>`, while the app runs. **Git does not record
+this.** If one of these claims is deleted and recreated, it comes back on the ssd; move it again
+with the script.
 
-| Namespace | Claim | Why on hdd |
-| --- | --- | --- |
-| monitoring | `prometheus-kube-prometheus-stack-prometheus-db-…-0` | Mostly sequential TSDB writes; 21 GB |
-| monitoring | `storage-loki-0` | Append-only logs |
-| monitoring | `storage-tempo-0` | Append-only traces |
-| house | `esp-home-cache` | Build cache; slower firmware builds are fine |
+| Namespace | Claim | Tag | Why |
+| --- | --- | --- | --- |
+| monitoring | `prometheus-kube-prometheus-stack-prometheus-db-…-0` | `scratch` | Constant writes, kept off the NVMe; faster dashboards than on the hdd |
+| monitoring | `storage-loki-0` | `scratch` | Same |
+| monitoring | `storage-tempo-0` | `scratch` | Same |
+| house | `esp-home-cache` | `hdd` | Build cache; slower firmware builds are fine |
+
+The three monitoring volumes hold up to 30 days of history and have no off-site backup: if their
+SSD fails, that history is gone and they start again empty.
 
 Prometheus is also out of the daily snapshots (Longhorn volume label
 `recurring-job-group.longhorn.io/no-snapshots=enabled` in place of `default`): its churn made
