@@ -1,23 +1,42 @@
 #!/bin/bash
-# Move a single-replica Longhorn volume to the disks tagged hdd, live: add a replica there,
-# wait for it to rebuild, drop the old one. Usage: longhorn-move-volume.sh <longhorn volume name>
-# (the PV name, pvc-...). See cluster/core/longhorn/README.md.
+# Move a single-replica Longhorn volume to the disks with another tag, live: add a replica there,
+# wait for it to rebuild, drop the old one. Usage: longhorn-move-volume.sh <volume> <tag>
+# (volume: the PV name, pvc-...; tag: ssd, hdd or scratch). See cluster/core/longhorn/README.md.
 set -euo pipefail
-V=$1; NS=longhorn; NODE=${NODE:-vecna}
-reps() { kubectl get replicas.longhorn.io -n $NS -l longhornvolume=$V -o jsonpath='{range .items[*]}{.metadata.name} {.spec.diskID} {.status.currentState}{"\n"}{end}'; }
-restore() { kubectl patch settings.longhorn.io -n $NS replica-soft-anti-affinity --type merge -p '{"value":"false"}' >/dev/null; }
+V=$1 TAG=$2 NS=longhorn NODE=${NODE:-vecna}
+k() { kubectl -n $NS "$@"; }
+
+targets=$(k get nodes.longhorn.io "$NODE" -o json | TAG=$TAG python3 -c '
+import json, os, sys
+node = json.load(sys.stdin)
+for name, disk in node["spec"]["disks"].items():
+    if os.environ["TAG"] in disk["tags"]:
+        print(node["status"]["diskStatus"][name]["diskUUID"], end=" ")')
+[ -n "$targets" ] || { echo "no disk on $NODE has the tag $TAG"; exit 1; }
+[ "$(k get volumes.longhorn.io "$V" -o jsonpath='{.status.state} {.status.robustness} {.spec.numberOfReplicas}')" = "attached healthy 1" ] \
+  || { echo "$V must be attached and healthy, with one replica"; exit 1; }
+
+# "<replica> <disk> <state>" for replicas on (reps new) or off (reps old) the target disks.
+reps() {
+  k get replicas.longhorn.io -l longhornvolume="$V" \
+    -o jsonpath='{range .items[*]}{.metadata.name} {.spec.diskID} {.status.currentState}{"\n"}{end}' \
+    | awk -v want="$1" -v t="$targets" 'BEGIN { n = split(t, a, " "); for (i = 1; i <= n; i++) on[a[i]] }
+        NF && (($2 in on) ? "new" : "old") == want'
+}
+old=$(reps old | awk '{print $1}')
+[ -n "$old" ] || { echo "$V is already on $TAG"; exit 0; }
+
+restore() { k patch settings.longhorn.io replica-soft-anti-affinity --type merge -p '{"value":"false"}' >/dev/null; }
 trap restore EXIT
-bulk=$(kubectl get nodes.longhorn.io -n $NS $NODE -o jsonpath='{.status.diskStatus.bulk0.diskUUID}')
-kubectl patch settings.longhorn.io -n $NS replica-soft-anti-affinity --type merge -p '{"value":"true"}' >/dev/null
-kubectl patch volumes.longhorn.io -n $NS $V --type merge -p '{"spec":{"diskSelector":["hdd"],"numberOfReplicas":2}}' >/dev/null
-for i in $(seq 1 720); do
-  n=$(reps | awk -v b=$bulk '$2==b && $3=="running"' | wc -l)
-  rw=$(kubectl get engines.longhorn.io -n $NS -l longhornvolume=$V -o jsonpath='{.items[0].status.replicaModeMap}' | grep -o '"RW"' | wc -l)
-  [ "$n" -ge 1 ] && [ "$rw" -ge 2 ] && break
+k patch settings.longhorn.io replica-soft-anti-affinity --type merge -p '{"value":"true"}' >/dev/null
+k patch volumes.longhorn.io "$V" --type merge -p "{\"spec\":{\"diskSelector\":[\"$TAG\"],\"numberOfReplicas\":2}}" >/dev/null
+start=$SECONDS done=
+while [ $((SECONDS - start)) -lt 7200 ]; do
+  rw=$(k get engines.longhorn.io -l longhornvolume="$V" -o jsonpath='{.items[0].status.replicaModeMap}' | { grep -o '"RW"' || true; } | wc -l)
+  if [ "$rw" -ge 2 ] && reps new | grep -q ' running$'; then done=1; break; fi
   sleep 10
 done
-[ "$n" -ge 1 ] && [ "$rw" -ge 2 ] || { echo "rebuild did not finish; volume left with 2 replicas"; reps; exit 1; }
-old=$(reps | awk -v b=$bulk '$2!=b {print $1}')
-kubectl patch volumes.longhorn.io -n $NS $V --type merge -p '{"spec":{"numberOfReplicas":1}}' >/dev/null
-kubectl delete replicas.longhorn.io -n $NS $old
-echo "moved $V to bulk0 after ~$((i*10))s"
+[ -n "$done" ] || { echo "rebuild did not finish; volume left with 2 replicas"; reps old; reps new; exit 1; }
+k patch volumes.longhorn.io "$V" --type merge -p '{"spec":{"numberOfReplicas":1}}' >/dev/null
+k delete replicas.longhorn.io "$old"
+echo "moved $V to $TAG after ~$((SECONDS - start))s"

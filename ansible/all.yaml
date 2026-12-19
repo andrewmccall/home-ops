@@ -4,6 +4,7 @@
 
 - import_playbook: bootstrap.yaml
 - import_playbook: os.yaml
+- import_playbook: disks.yaml
 
 # Setup the k3s cluster now that we've done the specific setup
 - import_playbook: cluster/cluster.yaml

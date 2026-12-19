@@ -1,0 +1,6 @@
+---
+# Mount the hosts' data drives and give them to Longhorn. README.md#drives
+- hosts: kubernetes
+  become: yes
+  roles:
+    - disks

@@ -1,0 +1,73 @@
+---
+# One data drive: a single ext4 partition at /mnt/<name>. Formats the drive only when it is
+# completely blank, and stops on anything it doesn't recognise.
+- name: "disks | {{ disk.name }} | look at the drive"
+  shell: |
+    set -eu
+    test -b {{ disk.device }} || { echo "{{ disk.device }} is not connected" >&2; exit 1; }
+    if [ -b {{ disk.device }}-part1 ]; then blkid -p -s TYPE -o value {{ disk.device }}-part1 || echo unformatted
+    elif [ "$(lsblk -nro NAME {{ disk.device }} | wc -l)" = 1 ] && [ -z "$(wipefs -n {{ disk.device }})" ]; then echo blank
+    else echo unknown; fi
+  register: drive
+  changed_when: false
+  check_mode: false
+
+- name: "disks | {{ disk.name }} | refuse a drive that holds something else"
+  assert:
+    that: drive.stdout in ['ext4', 'blank', 'unformatted']
+    fail_msg: "{{ disk.device }} is neither blank nor one ext4 partition ({{ drive.stdout }}). Nothing was changed."
+    quiet: true
+
+- name: "disks | {{ disk.name }} | partition the blank drive"
+  shell: |
+    set -eu
+    echo 'type=linux' | sfdisk -q --label gpt {{ disk.device }}
+    udevadm settle
+  when: drive.stdout == 'blank'
+
+# No -F: mkfs refuses a partition that is in use.
+- name: "disks | {{ disk.name }} | format the new partition"
+  command: mkfs.ext4 -q -m 0 -L {{ disk.name }} {{ disk.device }}-part1
+  when: drive.stdout in ['blank', 'unformatted']
+
+# Locked while nothing is mounted on it: with the drive missing, Longhorn would otherwise start
+# an empty stand-in disk in this folder, on the system drive. The bind mount, in a private
+# namespace, reaches the folder under a drive that is mounted.
+- name: "disks | {{ disk.name }} | lock the folder under the mount"
+  shell: |
+    set -eu
+    mkdir -p /mnt/{{ disk.name }}
+    unshare -m sh -euc '
+      mount --bind / /mnt
+      d=/mnt/mnt/{{ disk.name }}
+      case "$(lsattr -d "$d" | cut -d" " -f1)" in *i*) exit 0;; esac
+      [ -z "$(ls -A "$d")" ] || { echo "$d is not empty: look at it before locking it" >&2; exit 1; }
+      chattr +i "$d"; echo locked'
+  register: folder
+  changed_when: "'locked' in folder.stdout"
+
+# nofail: the host still boots with the drive dead or unplugged. k3s waits for the mount, but
+# starts without it after the timeout.
+- name: "disks | {{ disk.name }} | fstab"
+  ansible.posix.mount:
+    path: /mnt/{{ disk.name }}
+    src: "{{ disk.device }}-part1"
+    fstype: ext4
+    opts: defaults,nofail,x-systemd.device-timeout=30s,x-systemd.before=k3s.service
+    passno: "2"
+    state: present
+  register: fstab
+
+- name: "disks | {{ disk.name }} | reload systemd"
+  systemd:
+    daemon_reload: true
+  when: fstab is changed
+
+- name: "disks | {{ disk.name }} | mount"
+  shell: mountpoint -q /mnt/{{ disk.name }} || { mount /mnt/{{ disk.name }} && echo mounted; }
+  register: mounted
+  changed_when: "'mounted' in mounted.stdout"
+
+- name: "disks | {{ disk.name }} | check the right drive is mounted"
+  shell: test "$(findmnt -nro SOURCE /mnt/{{ disk.name }})" = "$(readlink -f {{ disk.device }}-part1)"
+  changed_when: false
