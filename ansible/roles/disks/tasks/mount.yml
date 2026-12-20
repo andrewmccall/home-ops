@@ -1,0 +1,43 @@
+---
+# Mount one filesystem (fs_device) at /mnt/<name>, for drive.yml and raid0.yml.
+# Locked while nothing is mounted on it: with the drive missing, Longhorn would otherwise start
+# an empty stand-in disk in this folder, on the system drive. The bind mount, in a private
+# namespace, reaches the folder under a drive that is mounted.
+- name: "disks | {{ disk.name }} | lock the folder under the mount"
+  shell: |
+    set -eu
+    mkdir -p /mnt/{{ disk.name }}
+    unshare -m sh -euc '
+      mount --bind / /mnt
+      d=/mnt/mnt/{{ disk.name }}
+      case "$(lsattr -d "$d" | cut -d" " -f1)" in *i*) exit 0;; esac
+      [ -z "$(ls -A "$d")" ] || { echo "$d is not empty: look at it before locking it" >&2; exit 1; }
+      chattr +i "$d"; echo locked'
+  register: folder
+  changed_when: "'locked' in folder.stdout"
+
+# nofail: the host still boots with the drive dead or unplugged. k3s waits for the mount, but
+# starts without it after the timeout.
+- name: "disks | {{ disk.name }} | fstab"
+  ansible.posix.mount:
+    path: /mnt/{{ disk.name }}
+    src: "{{ fs_device }}"
+    fstype: ext4
+    opts: defaults,nofail,x-systemd.device-timeout=30s,x-systemd.before=k3s.service
+    passno: "2"
+    state: present
+  register: fstab
+
+- name: "disks | {{ disk.name }} | reload systemd"
+  systemd:
+    daemon_reload: true
+  when: fstab is changed
+
+- name: "disks | {{ disk.name }} | mount"
+  shell: mountpoint -q /mnt/{{ disk.name }} || { mount /mnt/{{ disk.name }} && echo mounted; }
+  register: mounted
+  changed_when: "'mounted' in mounted.stdout"
+
+- name: "disks | {{ disk.name }} | check the right drive is mounted"
+  shell: test "$(findmnt -nro SOURCE /mnt/{{ disk.name }})" = "$(readlink -f {{ fs_device }})"
+  changed_when: false

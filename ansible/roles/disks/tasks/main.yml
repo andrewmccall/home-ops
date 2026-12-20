@@ -6,6 +6,13 @@
     loop_var: disk
     label: "{{ disk.name }}"
 
+- name: disks | build and mount each array
+  include_tasks: raid0.yml
+  loop: "{{ longhorn_disks | default([]) | selectattr('raid0', 'defined') }}"
+  loop_control:
+    loop_var: disk
+    label: "{{ disk.name }}"
+
 - name: disks | read Longhorn's disks
   command: k3s kubectl -n longhorn get nodes.longhorn.io {{ inventory_hostname }} -o json
   register: longhorn_node

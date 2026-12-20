@@ -1,6 +1,6 @@
 ---
-# vecna's two spare SSDs (Longhorn disks scratch0 and scratch1, tag scratch), for heavy
-# writes and data that can be rebuilt: CI runners, map work. Keeps those writes off the
+# vecna's two spare SSDs, striped as one (Longhorn disk scratch, tag scratch), for heavy
+# writes and data that can be rebuilt: CI runners, the Ashes map database and its builds. Keeps those writes off the
 # NVMe that etcd and the databases share. Delete, so the volume goes with its claim, and in
 # the "scratch" group, which has no recurring jobs: never snapshotted or backed up off-site.
 apiVersion: storage.k8s.io/v1
