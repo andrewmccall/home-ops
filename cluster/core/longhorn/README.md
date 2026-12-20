@@ -1,12 +1,12 @@
 # Longhorn storage
 
-vecna has four Longhorn disks in three groups, chosen by tag:
+vecna has three Longhorn disks, chosen by tag:
 
 | Disk | Path | Tag | Class | For |
 | --- | --- | --- | --- | --- |
 | `default-disk-…` | `/var/lib/longhorn/` (NVMe) | `ssd` | `longhorn` (default) | Everything with random I/O: Home Assistant, Zigbee2MQTT, Mosquitto, game databases, Minecraft |
 | `bulk0` | `/mnt/bulk0` (4 TB IronWolf, 5400 rpm) | `hdd` | `longhorn-hdd`, `longhorn-hdd-scratch` | Large, rebuildable or append-mostly data |
-| `scratch0`, `scratch1` | `/mnt/scratch0`, `/mnt/scratch1` (two 240 GB SATA SSDs) | `scratch` | `longhorn-scratch` | Prometheus, Loki, Tempo, CI runners, map work: heavy writes, and data we can lose |
+| `scratch` | `/mnt/scratch` (two 240 GB SATA SSDs, RAID 0: 447 GB) | `scratch` | `longhorn-scratch` | Prometheus, Loki, Tempo, CI runners, the Ashes map database and its builds: heavy writes, and data we can lose or rebuild |
 
 The default class selects `ssd` (`persistence.defaultDiskSelector` in `helmrelease.yaml`), so a
 new volume never lands on the spinning disk by accident. `longhorn-hdd` has one replica, `Retain`,
@@ -22,10 +22,13 @@ mount and its tag. `ansible-playbook disks.yaml` mounts the drives and sets the 
 Longhorn, which keeps them in its own `Node` object, where Flux can't reach. To add a drive, see
 `ansible/README.md#drives`.
 
-The two scratch SSDs (HPE MK000240GWEZF, fitted 2026-12-19) are separate disks, not a mirror, and
-`longhorn-scratch` volumes are never backed up: **only put data there that can be rebuilt or lost.** They
-have their own tag because Longhorn picks between disks with the same tag by free space: sharing
-`ssd` would put CI's writes, about four fifths of all the NVMe got, back beside the databases.
+The two scratch SSDs (HPE MK000240GWEZF, fitted 2026-12-19) are striped into one array, `/dev/md/scratch`
+(RAID 0, since 2026-12-20), so one volume can be bigger than either drive: the Ashes map database
+of the whole world is. **Losing either drive loses everything on both**, and `longhorn-scratch` volumes
+are never backed up: only put data there that can be rebuilt or lost. The map database is rebuilt by
+its build job (hours, for the world). They have their own tag because Longhorn picks between disks with
+the same tag by free space: sharing `ssd` would put CI's writes, about four fifths of all the NVMe got,
+back beside the databases.
 
 ## Volumes moved by hand
 
@@ -54,6 +57,8 @@ volume is recreated.
 
 - `storage-minimal-available-percentage` is 25 (cluster-wide): Longhorn won't place a replica on
   a disk that would be left under 25 % free, so about 2.95 TB of `bulk0` is allocatable.
+- `storage-over-provisioning-percentage` is 200 (`helmrelease.yaml`): the sizes of a disk's volumes
+  may add up to twice the disk, since volumes are thin. Real use is what the 25 % floor checks.
 - `bulk0` reserves 0 bytes; the 25 % floor is the margin.
 - `replica-soft-anti-affinity` stays `false`. The move script turns it on for the move (it needs
   two replicas on one node for a moment) and back off after.
@@ -69,7 +74,7 @@ for that bucket only.
 - Encryption at rest is Cloudflare's, with keys Cloudflare manages. R2 has no
   customer-managed keys, and Longhorn cannot send the per-request keys of SSE-C, so
   client-side encryption would need a gateway in front of the bucket.
-- Not backed up: `longhorn-hdd` volumes (`bulk-none`: the ashes map, rebuilt weekly from
+- Not backed up: `longhorn-hdd` volumes (`bulk-none`: once the ashes map, rebuilt from
   OSM), Prometheus (`no-snapshots`), the scratch classes, and the `snapshot-only` volumes below. Detached
   volumes are skipped.
 

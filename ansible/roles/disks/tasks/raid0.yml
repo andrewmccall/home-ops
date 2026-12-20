@@ -1,0 +1,64 @@
+---
+# Drives striped into one (RAID 0, mdadm), with ext4 at /mnt/<name>. Creates the array only when
+# every drive is completely blank, and stops on anything it doesn't recognise. Losing any one
+# drive loses everything on the array.
+- name: "disks | {{ disk.name }} | look at the drives"
+  shell: |
+    set -eu
+    md=/dev/md/{{ disk.name }}
+    for d in {{ disk.raid0 | join(' ') }}; do
+      test -b "$d" || { echo "$d is not connected" >&2; exit 1; }
+    done
+    if [ -b "$md" ]; then blkid -p -s TYPE -o value "$md" || echo unformatted; exit 0; fi
+    for d in {{ disk.raid0 | join(' ') }}; do
+      if [ "$(blkid -p -s TYPE -o value "$d" 2>/dev/null || true)" = linux_raid_member ]; then echo "member of an array that is not running"; exit 0; fi
+      [ "$(lsblk -nro NAME "$d" | wc -l)" = 1 ] && [ -z "$(wipefs -n "$d")" ] || { echo unknown; exit 0; }
+    done
+    echo blank
+  register: array
+  changed_when: false
+  check_mode: false
+
+- name: "disks | {{ disk.name }} | refuse drives that hold something else"
+  assert:
+    that: array.stdout in ['ext4', 'blank', 'unformatted']
+    fail_msg: "/dev/md/{{ disk.name }} or its drives are not blank, nor an ext4 array ({{ array.stdout }}). Nothing was changed."
+    quiet: true
+
+- name: "disks | {{ disk.name }} | create the array"
+  shell: |
+    set -eu
+    mdadm --create /dev/md/{{ disk.name }} --run --level=0 --metadata=1.2 --name={{ disk.name }} \
+      --raid-devices={{ disk.raid0 | length }} {{ disk.raid0 | join(' ') }}
+    udevadm settle
+  when: array.stdout == 'blank'
+
+# Assembled at boot by its UUID, under the same name.
+- name: "disks | {{ disk.name }} | describe the array"
+  command: mdadm --detail --brief /dev/md/{{ disk.name }}
+  register: detail
+  changed_when: false
+  check_mode: false
+
+- name: "disks | {{ disk.name }} | mdadm.conf"
+  lineinfile:
+    path: /etc/mdadm/mdadm.conf
+    regexp: "^ARRAY /dev/md/{{ disk.name }} "
+    line: "{{ detail.stdout | regex_replace('^ARRAY \\S+ ', 'ARRAY /dev/md/' ~ disk.name ~ ' ') }}"
+    create: true
+    mode: "0644"
+  register: mdadm_conf
+
+- name: "disks | {{ disk.name }} | initramfs"
+  command: update-initramfs -u
+  when: mdadm_conf is changed
+
+# No -F: mkfs refuses an array that is in use.
+- name: "disks | {{ disk.name }} | format the new array"
+  command: mkfs.ext4 -q -m 0 -L {{ disk.name }} /dev/md/{{ disk.name }}
+  when: array.stdout in ['blank', 'unformatted']
+
+- name: "disks | {{ disk.name }} | mount it"
+  include_tasks: mount.yml
+  vars:
+    fs_device: /dev/md/{{ disk.name }}

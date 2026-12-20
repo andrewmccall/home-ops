@@ -34,6 +34,10 @@ spec:
       # Was 0, which left volumes on engines as old as v1.7.0 across upgrades. One at a
       # time live-upgrades each volume to the manager's engine after every upgrade.
       concurrentAutomaticEngineUpgradePerNodeLimit: 1
+      # Volumes are thin: a disk may promise twice its size, while the 25 % floor
+      # (storage-minimal-available-percentage) still guards what is really written. At
+      # 100 % the scratch array couldn't take map-db beside the CI runners' claims.
+      storageOverProvisioningPercentage: 200
     persistence:
       defaultClassReplicaCount: 1
       # Keep the default class on the SSD; the hdd disk is only for longhorn-hdd.

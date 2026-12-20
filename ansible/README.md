@@ -36,6 +36,13 @@ replaces is kept next to it as a timestamped backup.
 - **Removing a drive from the list changes nothing on the host.** Evict its volumes in Longhorn,
   remove the disk there, then the `/etc/fstab` line.
 - On a new host, run it again once Flux has installed Longhorn.
+- **An array** (`raid0:` in place of `device:`, a list of drives): striped into `/dev/md/<name>` with
+  mdadm, recorded in `/etc/mdadm/mdadm.conf` (and the initramfs) so it assembles at boot, then
+  formatted and mounted like a drive. It is created only when every drive is completely blank.
+  `scratch` is one: vecna's two 240 GB SSDs, since 2026-12-20. To turn drives in Longhorn into an
+  array: move their volumes off (`scripts/longhorn-move-volume.sh <pv> hdd`), evict and remove the
+  disks in Longhorn, unmount them and remove their `/etc/fstab` lines, unlock (`chattr -i`) and
+  remove their mount folders, `wipefs -a` the drives, then run the playbook and move the volumes back.
 
 ## SSH
 
