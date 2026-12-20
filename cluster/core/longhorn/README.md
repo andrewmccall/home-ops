@@ -44,6 +44,7 @@ with the script.
 | monitoring | `storage-loki-0` | `scratch` | Same |
 | monitoring | `storage-tempo-0` | `scratch` | Same |
 | house | `esp-home-cache` | `hdd` | Build cache; slower firmware builds are fine |
+| ashes-map | `map-db-1` | `scratch` | The Ashes map database: the game's ground lookups, and the whole world's rows with room to swap in a new build (survival `kubernetes/overlays/map/map-db.yaml`) |
 
 The three monitoring volumes hold up to 30 days of history and have no off-site backup: if their
 SSD fails, that history is gone and they start again empty.
