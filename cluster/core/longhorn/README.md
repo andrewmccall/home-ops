@@ -41,7 +41,9 @@ with the script.
 A move copies the volume's snapshots too, so a volume can need far more room than the app uses: in
 December 2026 map-db used 105 GB but brought 400 GB of old snapshots and filled the scratch array,
 which stopped every volume on it. The script now refuses a move the target disk has no room for.
-map-db went back to the hdd and returns to the array once its dead data and snapshots are cleared.
+map-db went back to the hdd. On 2026-12-21, with its dead data dropped (5 GB left), it was recreated
+on the array from a dump instead of moved, so it brought no snapshots (survival `kubernetes/AGENTS.md`,
+"Resizing map-db").
 
 | Namespace | Claim | Tag | Why |
 | --- | --- | --- | --- |
