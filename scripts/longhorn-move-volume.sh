@@ -16,6 +16,18 @@ for name, disk in node["spec"]["disks"].items():
 [ "$(k get volumes.longhorn.io "$V" -o jsonpath='{.status.state} {.status.robustness} {.spec.numberOfReplicas}')" = "attached healthy 1" ] \
   || { echo "$V must be attached and healthy, with one replica"; exit 1; }
 
+# The copy takes the volume's snapshots with it, so it needs the volume's actual size (snapshots
+# included), not the size the app sees. Leave a tenth spare for the writes that come in meanwhile.
+need=$(k get volumes.longhorn.io "$V" -o jsonpath='{.status.actualSize}')
+free=$(k get nodes.longhorn.io "$NODE" -o json | TAG=$TAG python3 -c '
+import json, os, sys
+node = json.load(sys.stdin)
+print(max(node["status"]["diskStatus"][name]["storageAvailable"]
+          for name, disk in node["spec"]["disks"].items() if os.environ["TAG"] in disk["tags"]))')
+[ $((need + need / 10)) -le "$free" ] || {
+  echo "$V holds $((need >> 30)) GiB with its snapshots; the $TAG disk has $((free >> 30)) GiB free."
+  echo "Delete its old snapshots in the Longhorn UI first, or pick another disk."; exit 1; }
+
 # "<replica> <disk> <state>" for replicas on (reps new) or off (reps old) the target disks.
 reps() {
   k get replicas.longhorn.io -l longhornvolume="$V" \
