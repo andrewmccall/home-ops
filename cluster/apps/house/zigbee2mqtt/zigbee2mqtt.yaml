@@ -33,6 +33,11 @@ spec:
               ZIGBEE2MQTT_CONFIG_MQTT_SERVER: "mqtt://mosquitto.databases.svc.cluster.${DOMAIN}:1883"
               ZIGBEE2MQTT_CONFIG_MQTT_VERSION: 5
               ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyUSB0
+              # The Sonoff Dongle Plus (CC2652P) sends at 5 dBm unless told otherwise, and
+              # devices heard it far worse than it heard them (the 3d Printer Plug, 1-2 m
+              # away: 84 against 153). 19 dBm, with the antenna's gain, stays within the
+              # UK/EU 2.4 GHz limit of 20 dBm EIRP; the stick's maximum is 20.
+              ZIGBEE2MQTT_CONFIG_ADVANCED_TRANSMIT_POWER: "19"
               # Publishes <device>/availability, so a device that drops off shows offline
               # in Home Assistant and mqtt-exporter (mains devices after 10 min, battery after 25 h).
               ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED: "true"
