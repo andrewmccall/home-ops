@@ -38,13 +38,17 @@ class, so they were moved by changing the Longhorn volume's `diskSelector`:
 this.** If one of these claims is deleted and recreated, it comes back on the ssd; move it again
 with the script.
 
+A move copies the volume's snapshots too, so a volume can need far more room than the app uses: in
+December 2026 map-db used 105 GB but brought 400 GB of old snapshots and filled the scratch array,
+which stopped every volume on it. The script now refuses a move the target disk has no room for.
+map-db went back to the hdd and returns to the array once its dead data and snapshots are cleared.
+
 | Namespace | Claim | Tag | Why |
 | --- | --- | --- | --- |
 | monitoring | `prometheus-kube-prometheus-stack-prometheus-db-…-0` | `scratch` | Constant writes, kept off the NVMe; faster dashboards than on the hdd |
 | monitoring | `storage-loki-0` | `scratch` | Same |
 | monitoring | `storage-tempo-0` | `scratch` | Same |
 | house | `esp-home-cache` | `hdd` | Build cache; slower firmware builds are fine |
-| ashes-map | `map-db-1` | `scratch` | The Ashes map database: the game's ground lookups, and the whole world's rows with room to swap in a new build (survival `kubernetes/overlays/map/map-db.yaml`) |
 
 The three monitoring volumes hold up to 30 days of history and have no off-site backup: if their
 SSD fails, that history is gone and they start again empty.
