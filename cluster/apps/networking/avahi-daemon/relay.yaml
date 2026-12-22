@@ -92,15 +92,18 @@ spec:
             capabilities:
               drop: [ALL]
               add: [NET_ADMIN]
+          # Starting Python for the check takes over the default 1 s when vecna is busy.
           readinessProbe:
             exec:
               command: [python3, /opt/relay/reconcile.py, --health]
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             exec:
               command: [python3, /opt/relay/reconcile.py, --health]
             initialDelaySeconds: 30
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 6
           resources:
             requests:

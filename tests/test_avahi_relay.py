@@ -47,6 +47,21 @@ class RelayTest(unittest.TestCase):
                 self.assertFalse(relay.CONFIG.exists())
                 self.assertFalse(relay.STATE.exists())
 
+    def test_cleanup_restores_route_with_its_metric(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            with patch.object(relay, 'CONFIG', base / 'config'), patch.object(relay, 'STATE', base / 'owned.json'), \
+                 patch.object(relay, 'interface_index', return_value=123), \
+                 patch.object(relay, 'addresses', return_value=['169.254.1.1/32']), patch.object(relay, 'ip') as ip:
+                relay.STATE.write_text(json.dumps({'owned': True, 'interface': 'cali123', 'ifindex': 123,
+                                                 'address': '10.42.228.209'}))
+                # As BusyBox prints Calico's route, trailing space included.
+                ip.return_value = '10.42.228.209 dev cali123 scope link  metric 1024 \n'
+                relay.cleanup()
+                self.assertEqual(ip.call_args.args, ('route', 'replace', '10.42.228.209/32', 'dev', 'cali123',
+                                                     'scope', 'link', 'metric', '1024'))
+                self.assertFalse(relay.STATE.exists())
+
     def test_cleanup_recovers_interrupted_route_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
