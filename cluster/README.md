@@ -117,6 +117,7 @@ All times are Europe/London.
 | k3s minor releases (e.g. 1.37 to 1.38) | When a person merges the PR | Check that Calico supports the new Kubernetes minor first (`ansible/roles/calico/defaults/main.yml`). Then it lands in the next Monday window. |
 | Our own images and charts, Minecraft Bedrock | Bedrock at any time, ours nightly, no cooldown | We publish ours. Bedrock clients update themselves and cannot join an older server. |
 | Longhorn and CloudNativePG minors, any major | When a person merges the PR | Each needs its own care; see the comments in `renovate.json5`. |
+| Longhorn patches | Nightly as above, except the nights of the 6th and 7th | An upgrade detaches every volume for a moment and replaces the pods using them; the Ashes world map build runs from 04:00 UTC on the 6th for about 20 h. |
 
 Renovate gets release dates only from Docker Hub's tag API, and only for repositories
 under its 1,000-tag anonymous paging limit. Home Assistant, ESPHome and code-server
