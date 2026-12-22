@@ -63,12 +63,16 @@ def cleanup():
             # Removing the last IPv4 address flushes link routes. Journal the
             # existing Calico route before removal so a crash can recover it.
             routes = ip('-4', 'route', 'show', 'dev', interface)
-            state['restore_route'] = any(re.fullmatch(re.escape(address) + r'(?:/32)?\s+(?:dev\s+' + re.escape(interface) + r'\s+)?scope link\s*', line)
-                                         for line in routes.splitlines())
+            pattern = (re.escape(address) + r'(?:/32)?\s+(?:dev\s+' + re.escape(interface)
+                       + r'\s+)?scope link(?:\s+metric\s+(\d+))?\s*')
+            route = next(filter(None, (re.fullmatch(pattern, line) for line in routes.splitlines())), None)
+            state['restore_route'] = route is not None
+            state['restore_metric'] = route[1] if route else None
             write(STATE, json.dumps(state))
             ip('address', 'del', GATEWAY, 'dev', interface)
         if state.get('restore_route') and interface_index(interface) == state['ifindex']:
-            ip('route', 'replace', address + '/32', 'dev', interface, 'scope', 'link')
+            metric = ['metric', state['restore_metric']] if state.get('restore_metric') else []
+            ip('route', 'replace', address + '/32', 'dev', interface, 'scope', 'link', *metric)
     STATE.unlink()
 
 
