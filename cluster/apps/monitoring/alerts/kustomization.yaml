@@ -9,3 +9,4 @@ resources:
   - backup-rules.yaml
   - disk-health-rules.yaml
   - system-upgrade-rules.yaml
+  - job-rules.yaml

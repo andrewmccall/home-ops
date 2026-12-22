@@ -1,0 +1,40 @@
+---
+# The chart's KubeJobNotCompleted (12h) is disabled in kube-prometheus-stack/helmrelease.yaml
+# and recreated here, so the ashes-map world rebuild can have a longer limit.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: job-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: job-not-completed
+      rules:
+        # Same as the chart's rule: 43200s (12h), every job except the world rebuild.
+        - alert: KubeJobNotCompleted
+          expr: |
+            time() - max by (namespace, job_name, cluster) (
+              kube_job_status_start_time{job="kube-state-metrics", namespace!="ashes-map", job_name!~"map-rebuild-world-.*"}
+              and
+              kube_job_status_active{job="kube-state-metrics", namespace!="ashes-map", job_name!~"map-rebuild-world-.*"} > 0
+            ) > 43200
+          labels:
+            severity: warning
+          annotations:
+            summary: "Job did not complete in time"
+            description: "Job {{ $labels.namespace }}/{{ $labels.job_name }} is taking more than 12h to complete."
+
+        # The ashes-map world rebuild: about 5h can pass between the Job's creation and
+        # its pod starting, then 8h or more of osmium work. Limit 24h.
+        - alert: KubeJobNotCompleted
+          expr: |
+            time() - max by (namespace, job_name, cluster) (
+              kube_job_status_start_time{job="kube-state-metrics", namespace="ashes-map", job_name=~"map-rebuild-world-.*"}
+              and
+              kube_job_status_active{job="kube-state-metrics", namespace="ashes-map", job_name=~"map-rebuild-world-.*"} > 0
+            ) > 86400
+          labels:
+            severity: warning
+          annotations:
+            summary: "Job did not complete in time"
+            description: "Job {{ $labels.namespace }}/{{ $labels.job_name }} is taking more than 24h to complete (the world rebuild normally needs about 8h after a start delay of up to about 5h)."
