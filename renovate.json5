@@ -105,6 +105,15 @@
       "matchUpdateTypes": ["minor", "major"],
       "automerge": false
     },
+    // A Longhorn upgrade detaches every volume for a moment, which replaces any pod using
+    // one. The Ashes map build (survival, CronJob map-rebuild) starts at 04:00 UTC on the
+    // 6th and builds the world for about 20 h, up to its 36 h deadline: patches skip the
+    // nights of the 6th and the 7th. One that landed mid-build on 2026-12-22 cost it 5 h.
+    {
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["longhorn"],
+      "automergeSchedule": ["* 0-5 1-5,8-31 * *"]
+    },
     // CloudNativePG: every operator upgrade restarts each Postgres instance once, and
     // with one instance per Cluster that's an outage. Never automerge; one PR per minor,
     // merged by hand when a short database restart is acceptable.
