@@ -38,6 +38,11 @@ spec:
               metadata:
                 name: kube-prometheus-stack-k8s-resources-multicluster
   values:
+    defaultRules:
+      disabled:
+        # Replaced by KubeJobNotCompleted in alerts/job-rules.yaml, which gives
+        # the ashes-map world rebuild a longer limit.
+        KubeJobNotCompleted: true
     alertmanager:
       # The chart's default config plus a Hermes receiver. It lives here rather than in
       # an AlertmanagerConfig because Hermes authenticates webhooks by a token header,
