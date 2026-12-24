@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: ghcr.io/andrewmccall/sproozi-native:0.3.2@sha256:182e0eba588d48a793aaa447edd648db0b5004f383c6e2f2bced8ea1ec80f78f
+          image: ghcr.io/andrewmccall/sproozi-native:0.4.0@sha256:bec9d230b651fc47e5a2994ca543fec3465498fe555a7b814c8fb5c3545a1f7f
           command: [/bin/sh, -ec]
           args:
             - |
@@ -107,7 +107,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: ghcr.io/andrewmccall/sproozi-native:0.3.2@sha256:182e0eba588d48a793aaa447edd648db0b5004f383c6e2f2bced8ea1ec80f78f
+          image: ghcr.io/andrewmccall/sproozi-native:0.4.0@sha256:bec9d230b651fc47e5a2994ca543fec3465498fe555a7b814c8fb5c3545a1f7f
           command: [/bin/sh, -ec]
           args:
             - |
