@@ -1,0 +1,57 @@
+---
+# Wi-Fi, from UniFi Poller (monitoring/unpoller, unpoller_*). The channels and the
+# rules behind them are in cluster/apps/networking/README.md#wi-fi-channels.
+# None of these say the cluster is unhealthy, so they do not hold the Monday k3s
+# upgrade (blocks_upgrade: "false"), but they do reach Hermes.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: network-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: wifi
+      rules:
+        # Zigbee2MQTT is on Zigbee channel 11 (2405 MHz), inside Wi-Fi channel 1 and
+        # at the edge of 2 and 3.
+        - alert: WifiOverlapsZigbee
+          expr: unpoller_device_radio_channel{band="2.4"} < 4
+          for: 15m
+          labels:
+            severity: warning
+            blocks_upgrade: "false"
+          annotations:
+            summary: "{{ $labels.name }} 2.4 GHz is on channel {{ $value }}, over Zigbee"
+            description: "Zigbee is on channel 11 (2405 MHz), so 2.4 GHz Wi-Fi uses only 6 and 11. Set the channel back in the UniFi app, and check that the nightly channel optimiser (Settings, WiFi) is still off."
+
+        - alert: WifiOnRadarChannel
+          expr: unpoller_device_radio_channel{band="5"} >= 52 and unpoller_device_radio_channel{band="5"} <= 144
+          for: 15m
+          labels:
+            severity: warning
+            blocks_upgrade: "false"
+          annotations:
+            summary: "{{ $labels.name }} 5 GHz is on radar (DFS) channel {{ $value }}"
+            description: "A radar detection would switch this radio off for 30 minutes or more. Set a non-DFS channel (36-48 or 149-165) in the UniFi app. Top Floor's mesh follows Ground Floor's channel."
+
+        # An online access point's uptime grows 900 seconds in 15 minutes. Offline, it
+        # stops or reads 0. A reboot dips it for under 15 minutes, which "for" outlasts.
+        - alert: WifiAccessPointOffline
+          expr: delta(unpoller_device_uptime_seconds{type="uap"}[15m]) < 300
+          for: 20m
+          labels:
+            severity: warning
+            blocks_upgrade: "false"
+          annotations:
+            summary: "Access point {{ $labels.name }} is offline"
+            description: "UniFi has not heard from it. Check its power and cable; Top Floor is a wireless mesh off Ground Floor."
+
+        - alert: UnifiMetricsMissing
+          expr: absent(unpoller_device_radio_channel)
+          for: 30m
+          labels:
+            severity: warning
+            blocks_upgrade: "false"
+          annotations:
+            summary: "UniFi Poller reports no access points"
+            description: "Its UniFi key may be revoked, or the gateway unreachable, so the Wi-Fi alerts cannot fire. kubectl -n monitoring logs deploy/unpoller"

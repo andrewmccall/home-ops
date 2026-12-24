@@ -7,5 +7,6 @@ resources:
   - monitoring-rules.yaml
   - postgres-rules.yaml
   - backup-rules.yaml
+  - network-rules.yaml
   - disk-health-rules.yaml
   - system-upgrade-rules.yaml

@@ -9,6 +9,7 @@ resources:
   - task-token.sops.yaml
   - claude-sign-in.sops.yaml
   - capability-proxy-github-app.sops.yaml
+  - mcp-grafana-token.sops.yaml
 configMapGenerator:
   # The SRE runs use a Claude subscription token (claude-sign-in.sops.yaml),
   # which the gateway forwards. It holds no Anthropic key or token, or it would
@@ -35,6 +36,37 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/env/0/value
         value: kubernetes.read,model.inference,github.pull_request
+  # MCP servers the runs may use (README, "Prometheus and Loki"). The gateway reads
+  # the registry and the token only at start; the volume below rolls it out.
+  - target:
+      kind: ConfigMap
+      name: sproozi-mcp-servers
+    patch: |
+      - op: test
+        path: /data/servers.json
+        value: '{"servers":{}}'
+      - op: replace
+        path: /data/servers.json
+        value: '{"servers":{"grafana":{"url":"https://mcp-grafana.${DOMAIN}:443/mcp","bearerTokenFile":"/var/run/secrets/sproozi/mcp/grafana/token"}}}'
+  - target:
+      kind: Deployment
+      name: sproozi-gateway
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: mcp-grafana
+          secret:
+            secretName: sproozi-mcp-grafana
+            items:
+              - key: token
+                path: token
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: mcp-grafana
+          mountPath: /var/run/secrets/sproozi/mcp/grafana
+          readOnly: true
   # This cluster's DNS domain is cluster.andrewmccall.com, not cluster.local.
   - target:
       kind: Deployment
