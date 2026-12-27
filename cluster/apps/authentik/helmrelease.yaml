@@ -12,7 +12,7 @@ spec:
     spec:
       chart: authentik
       # renovate: datasource=helm registryUrl=https://charts.goauthentik.io chart=authentik
-      version: 2026.11.0
+      version: 2026.11.1
       sourceRef:
         kind: HelmRepository
         name: authentik
@@ -22,7 +22,7 @@ spec:
       # Docker Hub, so Renovate can date releases; same image as ghcr.io.
       image:
         repository: authentik/server
-        tag: 2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+        tag: 2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d
       envFrom:
         - secretRef:
             name: authentik-secrets
