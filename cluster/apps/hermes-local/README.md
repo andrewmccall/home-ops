@@ -5,6 +5,11 @@ This directory is deliberately absent from `../kustomization.yaml`.
 allowances, Service, account, credentials or route. Evaluation does not activate
 an assistant. The existing `../hermes` instance is independent.
 
+The next increment's [trusted provider adapter](provider/README.md) has code and
+offline verification only. It keeps model credentials, request limits and model
+audit outside the native owner's container; its deployment and protected backup
+storage are not yet implemented. [DESIGN.md](DESIGN.md) records that architecture.
+
 ## Staged API backend
 
 This is a diagnostic baseline, not the final native-client deployment. Native
