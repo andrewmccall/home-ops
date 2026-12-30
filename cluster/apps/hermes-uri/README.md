@@ -1,4 +1,4 @@
-# Isolated Hermes staging
+# hermes-uri staging
 
 This directory is deliberately absent from `../kustomization.yaml`.
 `backend/` stages a separate API backend at zero replicas, with no network
@@ -32,11 +32,11 @@ After the isolated namespace and deny policy have been prepared through the
 reviewed deployment procedure, run from a trusted operator terminal:
 
 ```sh
-python3 scripts/configure-hermes-local-credentials.py
+python3 scripts/configure-hermes-uri-credentials.py
 ```
 
 The helper prompts without echo, generates the separate API-server key and
-creates `hermes-local/hermes-local-credentials` through Kubernetes stdin after
+creates `hermes-uri/hermes-uri-credentials` through Kubernetes stdin after
 checking that the namespace has only its namespace-wide deny policy. Values
 stay out of files, arguments and output. It refuses to overwrite an existing
 Secret, and neither creates a namespace nor starts anything. Secure restoration
@@ -85,7 +85,7 @@ For a trusted Kubernetes operator, retain the existing Hermes terminal-chat
 workflow once the new Deployment is active:
 
 ```sh
-kubectl -n hermes-local exec -it deployment/hermes-local -c hermes -- hermes chat
+kubectl -n hermes-uri exec -it deployment/hermes-uri -c hermes -- hermes chat
 ```
 
 This instance has its own conversations, workspace, credential and billing limit.
@@ -152,7 +152,7 @@ Project workspace files remain independent of conversation retention.
 With the reviewed image already present in Docker:
 
 ```sh
-python3 scripts/verify-hermes-local-runtime.py
+python3 scripts/verify-hermes-uri-runtime.py
 ```
 
 This uses the exact manifest image, `--network none`, synthetic credentials and
@@ -176,7 +176,7 @@ An optional native-app admission evaluation uses a disposable configuration and
 a synthetic loopback-only OIDC issuer, still with Docker networking disabled:
 
 ```sh
-python3 scripts/verify-hermes-local-runtime.py --operator-auth
+python3 scripts/verify-hermes-uri-runtime.py --operator-auth
 ```
 
 This leaves the deployment configuration unchanged. It exercises the actual

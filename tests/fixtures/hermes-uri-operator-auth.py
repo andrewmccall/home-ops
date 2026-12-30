@@ -85,7 +85,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(path, token=None, *, body=None, cookie=None):
-    headers = {'Host': 'hermes-local.invalid', 'X-Forwarded-Proto': 'https',
+    headers = {'Host': 'hermes-uri.invalid', 'X-Forwarded-Proto': 'https',
                'Content-Type': 'application/json'}
     if token is not None:
         headers['Authorization'] = 'Bearer ' + token
@@ -158,7 +158,7 @@ try:
         assert status == 200, ('ws-ticket', status)
         ticket = json.loads(body)['ticket']
         with connect('ws://127.0.0.1:9120/api/ws?' + urlencode({'ticket': ticket}),
-                     origin='https://hermes-local.invalid', open_timeout=5, close_timeout=2) as socket:
+                     origin='https://hermes-uri.invalid', open_timeout=5, close_timeout=2) as socket:
             ready = json.loads(socket.recv(timeout=5))
             assert ready.get('params', {}).get('type') == 'gateway.ready', 'missing gateway handshake'
         assert request('/auth/native/token', body=exchange)[0] == 400

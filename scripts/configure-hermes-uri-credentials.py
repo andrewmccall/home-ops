@@ -14,7 +14,7 @@ def payload(provider_key, api_key):
         raise ValueError('empty_credential')
     return {
         'apiVersion': 'v1', 'kind': 'Secret', 'type': 'Opaque',
-        'metadata': {'name': 'hermes-local-credentials', 'namespace': 'hermes-local'},
+        'metadata': {'name': 'hermes-uri-credentials', 'namespace': 'hermes-uri'},
         'stringData': {'ANTHROPIC_API_KEY': provider_key.strip(), 'API_SERVER_KEY': api_key},
     }
 
@@ -22,10 +22,10 @@ def payload(provider_key, api_key):
 def main():
     # The namespace and deny policy must already have been prepared through the
     # reviewed deployment procedure. This helper does not activate a workload.
-    namespace = subprocess.run(['kubectl', 'get', 'namespace', 'hermes-local'], capture_output=True)
+    namespace = subprocess.run(['kubectl', 'get', 'namespace', 'hermes-uri'], capture_output=True)
     if namespace.returncode:
         raise ValueError('isolated_namespace_not_prepared')
-    policies = subprocess.run(['kubectl', '-n', 'hermes-local', 'get', 'networkpolicies', '-o', 'json'], capture_output=True)
+    policies = subprocess.run(['kubectl', '-n', 'hermes-uri', 'get', 'networkpolicies', '-o', 'json'], capture_output=True)
     if policies.returncode:
         raise ValueError('isolated_policy_not_prepared')
     items = json.loads(policies.stdout).get('items', [])

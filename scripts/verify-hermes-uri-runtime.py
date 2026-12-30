@@ -15,7 +15,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BACKEND = ROOT / 'cluster/apps/hermes-local/backend'
+BACKEND = ROOT / 'cluster/apps/hermes-uri/backend'
 PYTHON = '/opt/hermes/.venv/bin/python'
 KEY = 'synthetic-runtime-test-key'
 
@@ -68,18 +68,18 @@ def main():
     with ExitStack() as cleanup:
         runtime = BACKEND
         if args.operator_auth:
-            fixture = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix='hermes-local-operator-')))
+            fixture = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix='hermes-uri-operator-')))
             runtime = fixture / 'runtime'
             shutil.copytree(BACKEND, runtime)
             config = yaml.safe_load((runtime / 'config.yaml').read_text())
             config['webapp'] = {'enabled': True, 'host': '0.0.0.0', 'port': 9120,
-                                'public_url': 'https://hermes-local.invalid'}
+                                'public_url': 'https://hermes-uri.invalid'}
             config['dashboard'] = {'oauth': {'provider': 'self-hosted', 'self_hosted': {
                 'issuer': 'http://127.0.0.1:9444', 'client_id': 'synthetic-operator'}}}
             (runtime / 'config.yaml').write_text(yaml.safe_dump(config))
         suffix = uuid.uuid4().hex[:12]
-        data_volume, managed_volume = 'hermes-local-data-' + suffix, 'hermes-local-policy-' + suffix
-        auth_volume = 'hermes-local-auth-' + suffix
+        data_volume, managed_volume = 'hermes-uri-data-' + suffix, 'hermes-uri-policy-' + suffix
+        auth_volume = 'hermes-uri-auth-' + suffix
         for volume in (data_volume, managed_volume, auth_volume):
             run('volume', 'create', volume)
             cleanup.callback(run, 'volume', 'rm', volume, check=False)
@@ -98,20 +98,20 @@ def main():
             '--memory', '2g', '--cpus', '1', '--tmpfs', '/tmp:rw,nosuid,nodev,size=134217728',
             '--env', 'HOME=/opt/data/home', '--env', 'HERMES_HOME=/opt/data/home',
             '--env', 'HERMES_DASHBOARD=0', '--env', 'HERMES_ENABLE_PROJECT_PLUGINS=0',
-            '--volume', f'{data_volume}:/opt/data', '--volume', f'{runtime}:/etc/hermes-local:ro',
+            '--volume', f'{data_volume}:/opt/data', '--volume', f'{runtime}:/etc/hermes-uri:ro',
             '--volume', f'{auth_volume}:/run/hermes-auth',
             '--entrypoint', PYTHON,
         ]
         run('run', '--rm', *common, '--volume', f'{managed_volume}:/run/hermes-managed',
-            image, '/etc/hermes-local/bootstrap.py')
+            image, '/etc/hermes-uri/bootstrap.py')
         managed = ['--volume', f'{managed_volume}:/etc/hermes:ro', '--env', 'HERMES_MANAGED_DIR=/etc/hermes']
-        run('run', '--rm', *common, *managed, image, '/etc/hermes-local/launch.py', '--check')
-        name = 'hermes-local-test-' + uuid.uuid4().hex[:12]
+        run('run', '--rm', *common, *managed, image, '/etc/hermes-uri/launch.py', '--check')
+        name = 'hermes-uri-test-' + uuid.uuid4().hex[:12]
         try:
             run('run', '-d', '--name', name, *common, *managed,
                 '--env', 'ANTHROPIC_API_KEY=synthetic-not-a-provider-credential',
                 '--env', f'API_SERVER_KEY={KEY}', '--workdir', '/opt/data/home/workspace',
-                image, '/etc/hermes-local/launch.py')
+                image, '/etc/hermes-uri/launch.py')
             ready(name)
             if api(name, '/api/sessions', authenticated=False)['status'] != 401:
                 raise RuntimeError('unauthenticated_request_not_rejected')
@@ -163,7 +163,7 @@ print('PASS: actual API/CLI/cron/delegation agent construction retained zero too
             result = run('exec', name, PYTHON, '-c', f'EXPECTED_PORTS={expected!r}\n' + source)
             print(result.stdout.strip())
             if args.operator_auth:
-                probe = (ROOT / 'tests/fixtures/hermes-local-operator-auth.py').read_text()
+                probe = (ROOT / 'tests/fixtures/hermes-uri-operator-auth.py').read_text()
                 result = run('exec', name, PYTHON, '-c', probe, timeout=60)
                 print(result.stdout.strip())
             created = api(name, '/api/sessions', body={'title': 'Synthetic runtime fixture'})
@@ -228,7 +228,7 @@ print('PASS: native 90-day cleanup removed expired/archived history and preserve
             print(result.stdout.strip())
             # A replacement pod reruns its init container against the same PVC.
             run('run', '--rm', *common, '--volume', f'{managed_volume}:/run/hermes-managed',
-                image, '/etc/hermes-local/bootstrap.py')
+                image, '/etc/hermes-uri/bootstrap.py')
             run('start', name)
             ready(name)
             if api(name, '/api/sessions/' + session)['status'] != 200:
@@ -240,7 +240,7 @@ print('PASS: native 90-day cleanup removed expired/archived history and preserve
         except Exception as error:
             # Preserve only these synthetic fixture logs for operator diagnosis,
             # outside Git and without printing their contents.
-            diagnostic = Path(tempfile.mkdtemp(prefix='hermes-local-failure-'))
+            diagnostic = Path(tempfile.mkdtemp(prefix='hermes-uri-failure-'))
             copied = run('cp', name + ':/opt/data/home/logs/process.log', str(diagnostic / 'process.log'), check=False)
             if copied.returncode == 0:
                 (diagnostic / 'process.log').chmod(0o600)

@@ -49,7 +49,7 @@ def main():
     from hermes_cli.platforms import PLATFORMS
     from tools.toolsets import get_all_toolsets, _get_platform_tools
 
-    base = YAML(typ='safe').load(Path('/etc/hermes-local/config.yaml').read_text())
+    base = YAML(typ='safe').load(Path('/etc/hermes-uri/config.yaml').read_text())
     draft = locked_policy(base, get_all_toolsets(), PLATFORMS)
     # Platform discovery can register additional toolsets (including A2A). Resolve
     # it before sealing the deny list; the main process independently checks it.

@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: hermes-local-data
+  name: hermes-uri-data
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
