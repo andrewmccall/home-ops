@@ -118,7 +118,7 @@ class NativeAccessTest(unittest.TestCase):
         expression = self.get('EnvoyProxy', 'internal', 'networking')['spec']['telemetry']['accessLog']['settings'][0]['matches'][0]
         patterns = re.findall(r'\.matches\("([^"\n]+)"\)', expression)
         self.assertEqual(len(patterns), 2)
-        for authority in ('hermes.example.test', 'HERMES.example.test:443', 'hermes-local.example.test', 'auth.example.test:4443'):
+        for authority in ('hermes.example.test', 'HERMES.example.test:443', 'hermes-uri.example.test', 'auth.example.test:4443'):
             self.assertTrue(any(re.search(pattern, authority) for pattern in patterns), authority)
         for authority in ('auth.example.test', 'grafana.example.test', 'home-assistant.example.test'):
             self.assertFalse(any(re.search(pattern, authority) for pattern in patterns), authority)

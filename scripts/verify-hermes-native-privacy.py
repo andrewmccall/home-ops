@@ -74,7 +74,7 @@ for attempt in range(100):
         break
     except OSError: time.sleep(0.1)
 else: raise RuntimeError('Envoy did not start')
-for host in ('hermes.fixture.invalid','HERMES.fixture.invalid:443','hermes-local.fixture.invalid',
+for host in ('hermes.fixture.invalid','HERMES.fixture.invalid:443','hermes-uri.fixture.invalid',
              'auth.fixture.invalid:4443','grafana.fixture.invalid','auth.fixture.invalid'):
     request=urllib.request.Request('http://127.0.0.1:8080/',headers={'Host':host})
     with urllib.request.urlopen(request,timeout=3) as response: assert response.status==200

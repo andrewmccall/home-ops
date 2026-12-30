@@ -32,7 +32,7 @@ spec:
             # case-insensitively and allow explicit ports in native URLs.
             - >-
               !(":authority" in request.headers) ||
-              (!request.headers[":authority"].matches("(?i)^hermes(-local)?[.].*") &&
+              (!request.headers[":authority"].matches("(?i)^hermes(-uri)?[.].*") &&
               !request.headers[":authority"].matches("(?i)^auth[.].*:4443$"))
           format:
             type: JSON
