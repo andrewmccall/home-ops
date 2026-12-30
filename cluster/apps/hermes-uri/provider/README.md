@@ -1,4 +1,4 @@
-# Trusted provider adapter
+# hermes-uri trusted provider adapter
 
 This increment contains executable code and offline checks only. It adds no
 Deployment, credentials, network allowance or live service. The diagnostic
@@ -87,8 +87,8 @@ an empty audit. No digest is automatically sent anywhere.
 Install the repository's test dependencies, including `aiohttp==3.14.5`, then run:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_hermes_local_provider.py
-python3 scripts/verify-hermes-local-provider.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_hermes_uri_provider.py
+python3 scripts/verify-hermes-uri-provider.py
 ```
 
 The second command requires the reviewed manifest image already present in

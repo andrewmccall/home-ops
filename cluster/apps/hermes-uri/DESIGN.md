@@ -1,4 +1,4 @@
-# Native-client isolated instance
+# hermes-uri native-client instance
 
 This design uses the official native clients. Signing in grants owner control
 of this instance, including administrative surfaces. It provides no separate

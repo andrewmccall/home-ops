@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: hermes-local
+  name: hermes-uri
 spec:
   # Also absent from cluster/apps/kustomization.yaml: activation is separate.
   replicas: 0
@@ -9,11 +9,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: hermes-local
+      app.kubernetes.io/name: hermes-uri
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: hermes-local
+        app.kubernetes.io/name: hermes-uri
         vector.dev/exclude: 'true'
     spec:
       automountServiceAccountToken: false
@@ -30,7 +30,7 @@ spec:
       initContainers:
         - name: configure
           image: &image nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
-          command: [/opt/hermes/.venv/bin/python, /etc/hermes-local/bootstrap.py]
+          command: [/opt/hermes/.venv/bin/python, /etc/hermes-uri/bootstrap.py]
           env:
             - name: HOME
               value: /opt/data/home
@@ -52,7 +52,7 @@ spec:
             - name: data
               mountPath: /opt/data
             - name: runtime
-              mountPath: /etc/hermes-local
+              mountPath: /etc/hermes-uri
               readOnly: true
             - name: managed
               mountPath: /run/hermes-managed
@@ -65,7 +65,7 @@ spec:
           image: *image
           # Bypass the image's root/s6 bootstrap. Kubernetes supervises this one
           # foreground process; no dashboard or secondary profile gateways.
-          command: [/opt/hermes/.venv/bin/python, /etc/hermes-local/launch.py]
+          command: [/opt/hermes/.venv/bin/python, /etc/hermes-uri/launch.py]
           workingDir: /opt/data/home/workspace
           env:
             - name: HOME
@@ -83,12 +83,12 @@ spec:
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: hermes-local-credentials
+                  name: hermes-uri-credentials
                   key: ANTHROPIC_API_KEY
             - name: API_SERVER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: hermes-local-credentials
+                  name: hermes-uri-credentials
                   key: API_SERVER_KEY
           securityContext: *security
           ports:
@@ -121,7 +121,7 @@ spec:
             - name: data
               mountPath: /opt/data
             - name: runtime
-              mountPath: /etc/hermes-local
+              mountPath: /etc/hermes-uri
               readOnly: true
             - name: managed
               mountPath: /etc/hermes
@@ -133,10 +133,10 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: hermes-local-data
+            claimName: hermes-uri-data
         - name: runtime
           configMap:
-            name: hermes-local-runtime
+            name: hermes-uri-runtime
         - name: managed
           emptyDir:
             sizeLimit: 1Mi

@@ -10,8 +10,8 @@ import tempfile
 from aiohttp import web
 import yaml
 
-sys.path.insert(0, '/fixture/cluster/apps/hermes-local/provider')
-sys.path.insert(0, '/fixture/cluster/apps/hermes-local/backend')
+sys.path.insert(0, '/fixture/cluster/apps/hermes-uri/provider')
+sys.path.insert(0, '/fixture/cluster/apps/hermes-uri/backend')
 import relay
 import bootstrap
 
@@ -74,7 +74,7 @@ async def main():
                           ANTHROPIC_API_KEY='synthetic-agent-placeholder')
         from hermes_cli.platforms import PLATFORMS
         from tools.toolsets import get_all_toolsets, _get_platform_tools
-        base = yaml.safe_load(Path('/fixture/cluster/apps/hermes-local/backend/config.yaml').read_text())
+        base = yaml.safe_load(Path('/fixture/cluster/apps/hermes-uri/backend/config.yaml').read_text())
         provider = SyntheticProvider()
         ledger = relay.Ledger(root / 'audit/state.db')
         runner = relay.create_runner(relay.create_app(ledger, provider, 'synthetic-trusted-provider-key',

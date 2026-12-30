@@ -14,29 +14,29 @@ PYTHON = '/opt/hermes/.venv/bin/python'
 
 
 def main():
-    deployment = yaml.safe_load((ROOT / 'cluster/apps/hermes-local/backend/deployment.yaml').read_text())
+    deployment = yaml.safe_load((ROOT / 'cluster/apps/hermes-uri/backend/deployment.yaml').read_text())
     image = deployment['spec']['template']['spec']['containers'][0]['image']
     subprocess.run(['docker', 'image', 'inspect', image], check=True, capture_output=True)
-    name = 'hermes-local-provider-test-' + uuid.uuid4().hex[:12]
+    name = 'hermes-uri-provider-test-' + uuid.uuid4().hex[:12]
     command = ['docker', 'run', '--rm', '--name', name, '--pull', 'never', '--network', 'none',
                '--read-only', '--user', '10000:10000', '--cap-drop', 'ALL',
                '--security-opt', 'no-new-privileges', '--cpus', '1', '--memory', '2g',
                '--tmpfs', '/tmp:rw,nosuid,nodev,size=268435456',
                '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'HERMES_ENABLE_PROJECT_PLUGINS=0',
                '--env', 'HOME=/tmp/fixture-home', '--env', 'HERMES_HOME=/tmp/fixture-home']
-    for relative in ('cluster/apps/hermes-local/backend', 'cluster/apps/hermes-local/provider',
-                     'tests/test_hermes_local_provider.py', 'tests/fixtures/hermes-local-provider-sdk.py'):
+    for relative in ('cluster/apps/hermes-uri/backend', 'cluster/apps/hermes-uri/provider',
+                     'tests/test_hermes_uri_provider.py', 'tests/fixtures/hermes-uri-provider-sdk.py'):
         command += ['--mount', f'type=bind,source={ROOT / relative},target=/fixture/{relative},readonly']
     source = ('import subprocess,sys; '
               'subprocess.run([sys.executable,"-m","unittest","discover","-s","/fixture/tests",'
-              '"-p","test_hermes_local_provider.py"],check=True); '
-              'subprocess.run([sys.executable,"/fixture/tests/fixtures/hermes-local-provider-sdk.py"],check=True)')
+              '"-p","test_hermes_uri_provider.py"],check=True); '
+              'subprocess.run([sys.executable,"/fixture/tests/fixtures/hermes-uri-provider-sdk.py"],check=True)')
     common = command[:]
     command += ['--workdir', '/opt/hermes', '--entrypoint', PYTHON, image, '-c', source]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=180)
         if result.returncode:
-            diagnostic = Path(tempfile.mkdtemp(prefix='hermes-local-provider-failure-')) / 'synthetic.log'
+            diagnostic = Path(tempfile.mkdtemp(prefix='hermes-uri-provider-failure-')) / 'synthetic.log'
             diagnostic.write_text(result.stdout + result.stderr)
             diagnostic.chmod(0o600)
             raise RuntimeError('Offline provider fixture failed; synthetic diagnostics: ' + str(diagnostic))
@@ -45,7 +45,7 @@ def main():
         subprocess.run(common + ['--detach', '--env', 'STATE_DIR=/tmp/provider-audit',
                                  '--env', 'ANTHROPIC_API_KEY=synthetic-not-a-provider-credential',
                                  '--entrypoint', PYTHON, image,
-                                 '/fixture/cluster/apps/hermes-local/provider/relay.py'],
+                                 '/fixture/cluster/apps/hermes-uri/provider/relay.py'],
                        capture_output=True, check=True, timeout=30)
         probe = '''
 import json,pathlib,time,urllib.request,urllib.error
@@ -73,7 +73,7 @@ for name in ('state.db','logs/provider.log'):
         refused = subprocess.run(common + ['--env', 'STATE_DIR=/tmp/provider-audit',
                                            '--env', 'ANTHROPIC_API_KEY=synthetic-not-a-provider-credential',
                                            '--env', 'PROVIDER_ENABLED=true', '--entrypoint', PYTHON, image,
-                                           '/fixture/cluster/apps/hermes-local/provider/relay.py'],
+                                           '/fixture/cluster/apps/hermes-uri/provider/relay.py'],
                                  capture_output=True, timeout=20)
         if refused.returncode != 1 or refused.stdout or refused.stderr:
             raise RuntimeError('Provider did not privately refuse incomplete enabled configuration')

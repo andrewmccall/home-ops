@@ -16,7 +16,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BACKEND = ROOT / 'cluster/apps/hermes-local/backend'
+BACKEND = ROOT / 'cluster/apps/hermes-uri/backend'
 
 
 def load(name):
@@ -28,7 +28,7 @@ def load(name):
 
 bootstrap = load('bootstrap')
 launch = load('launch')
-credential_spec = importlib.util.spec_from_file_location('credentials', ROOT / 'scripts/configure-hermes-local-credentials.py')
+credential_spec = importlib.util.spec_from_file_location('credentials', ROOT / 'scripts/configure-hermes-uri-credentials.py')
 credentials = importlib.util.module_from_spec(credential_spec)
 credential_spec.loader.exec_module(credentials)
 
@@ -115,7 +115,7 @@ class BackendTest(unittest.TestCase):
         by_kind = {doc['kind']: doc for doc in documents}
         self.assertFalse({'Service', 'Ingress', 'HTTPRoute', 'Secret'} & by_kind.keys())
         resources = yaml.safe_load((ROOT / 'cluster/apps/kustomization.yaml').read_text())['resources']
-        self.assertFalse(any(str(resource).startswith('hermes-local') for resource in resources))
+        self.assertFalse(any(str(resource).startswith('hermes-uri') for resource in resources))
         deployment = by_kind['Deployment']
         self.assertEqual(deployment['spec']['replicas'], 0)
         namespace = by_kind['Namespace']
@@ -130,7 +130,7 @@ class BackendTest(unittest.TestCase):
         self.assertFalse(pod.get('hostPID', False))
         self.assertFalse(any('hostPath' in volume for volume in pod['volumes']))
         claims = [volume['persistentVolumeClaim']['claimName'] for volume in pod['volumes'] if 'persistentVolumeClaim' in volume]
-        self.assertEqual(claims, ['hermes-local-data'])
+        self.assertEqual(claims, ['hermes-uri-data'])
         self.assertEqual(by_kind['PersistentVolumeClaim']['spec']['storageClassName'], 'longhorn-hdd')
         policy = by_kind['NetworkPolicy']['spec']
         self.assertEqual(policy['podSelector'], {})
@@ -149,7 +149,7 @@ class BackendTest(unittest.TestCase):
         server = pod['containers'][0]
         refs = {item['name']: item['valueFrom']['secretKeyRef'] for item in server['env'] if 'valueFrom' in item}
         self.assertEqual(set(refs), {'ANTHROPIC_API_KEY', 'API_SERVER_KEY'})
-        self.assertTrue(all(ref['name'] == 'hermes-local-credentials' for ref in refs.values()))
+        self.assertTrue(all(ref['name'] == 'hermes-uri-credentials' for ref in refs.values()))
         self.assertTrue(all(mount.get('readOnly') for mount in server['volumeMounts'] if mount['name'] in ('runtime', 'managed')))
         self.assertIn('livenessProbe', server)
 
@@ -172,7 +172,7 @@ class BackendTest(unittest.TestCase):
         command, kwargs = calls[-1]
         self.assertEqual(command, ['kubectl', 'create', '-f', '-'])
         document = json.loads(kwargs['input'])
-        self.assertEqual(document['metadata']['namespace'], 'hermes-local')
+        self.assertEqual(document['metadata']['namespace'], 'hermes-uri')
         self.assertEqual(document['stringData']['API_SERVER_KEY'], 'synthetic-api-key')
         self.assertNotIn('synthetic-provider-key', output.getvalue())
         self.assertNotIn('synthetic-api-key', output.getvalue())

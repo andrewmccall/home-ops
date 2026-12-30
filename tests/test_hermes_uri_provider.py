@@ -17,7 +17,7 @@ from aiohttp import ClientPayloadError
 
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('hermes_local_provider', ROOT / 'cluster/apps/hermes-local/provider/relay.py')
+spec = importlib.util.spec_from_file_location('hermes_uri_provider', ROOT / 'cluster/apps/hermes-uri/provider/relay.py')
 relay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(relay)
 
@@ -119,7 +119,7 @@ class LedgerTest(unittest.TestCase):
         self.assertTrue(recent.read_bytes())
 
     def operator(self, *arguments):
-        return subprocess.run([sys.executable, str(ROOT / 'cluster/apps/hermes-local/provider/review.py'),
+        return subprocess.run([sys.executable, str(ROOT / 'cluster/apps/hermes-uri/provider/review.py'),
                                '--state-dir', str(self.path.parent), *arguments], capture_output=True, text=True)
 
     def test_private_operator_digest_redacts_content_and_pause_is_enforced(self):
