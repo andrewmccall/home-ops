@@ -40,6 +40,46 @@ Allowing provider traffic, changing replicas and including the backend in Flux
 belong to a reviewed activation change. Do not apply or scale this directory as
 an activation shortcut.
 
+## Access after activation
+
+The intended operator client is the official Hermes Mobile app, using its
+[self-hosted connection](https://hermesagent.com/docs/user-guide/mobile). It
+connects to the native Webapp listener (default port 9120), rather than the
+OpenAI-compatible API on 8642. A subsequent increment must expose that operator
+listener over authenticated HTTPS through the existing internal Gateway, reachable
+on the LAN and private VPN. This backend keeps it disabled until that access is
+implemented and verified. Keep the loopback-only native control port 8643 private.
+
+Reuse Authentik's existing `admins` group to admit operators to a dedicated
+self-hosted OIDC client. Hermes supports native public-client PKCE sign-in; test
+the actual mobile-app sign-in and WebSocket session before activation. Avoid an
+extra proxy login wall that the native client cannot traverse. Actual users and
+group memberships stay in Authentik, outside Git. No additional identity service
+or cloud hosting is required for this access path.
+
+Native Hermes sign-in grants owner access to the instance's conversations,
+memory, jobs and controls; it does not implement separate restricted user roles.
+See [the upstream ownership model](https://hermesagent.com/docs/user-guide/features/webapp-auth#one-owner-per-hermes).
+Keep this operator client separate from the narrow user frontend. That frontend
+must authorize every permitted conversation/job action server-side, record the
+actor and make operator interventions visible in the relevant thread. API tokens
+stay server-side. Allowance and capability increases require operator approval.
+These are access requirements, not grants implemented by this PR. Push notification
+pairing and its connector plugin are outside this increment.
+
+For a trusted Kubernetes operator, retain the existing Hermes terminal-chat
+workflow once the new Deployment is active:
+
+```sh
+kubectl -n hermes-local exec -it deployment/hermes-local -c hermes -- hermes chat
+```
+
+This instance has its own conversations, workspace, credential and billing limit.
+No user, Authentik grant, browser route or messaging integration is provisioned
+by this inactive backend increment.
+
+## Runtime isolation
+
 An ordinary Deployment owns this one foreground gateway and its restart/health
 checks. The image's s6/root bootstrap is bypassed, so both init and application
 run as UID/GID 10000 with a read-only root filesystem, no capabilities, no token
