@@ -1,68 +1,107 @@
-# Local Hermes evaluation
+# Isolated Hermes staging
 
-This directory is deliberately absent from `../kustomization.yaml`. It contains
-no workload, account, credentials, model download or route. Evaluation does not
-activate an assistant. The existing `../hermes` instance is independent.
+This directory is deliberately absent from `../kustomization.yaml`.
+`backend/` stages a separate API backend at zero replicas, with no network
+allowances, Service, account, credentials or route. Evaluation does not activate
+an assistant. The existing `../hermes` instance is independent.
 
-## First gate: local inference
+## Staged API backend
 
-Before introducing a backend, an operator must approve the model artifact,
-license, immutable revision and checksum, inference runtime image digest,
-resource budget and benchmark window. Download model data separately; never
-give the inference pod download credentials or runtime internet access. Do not
-use a consumer subscription or configure cloud fallback.
+The backend pins Anthropic directly and one model, with no fallback provider.
+There is no local inference workload or consumer sign-in. Provide a new API key
+scoped to a **dedicated non-default Anthropic workspace**, together with a separate
+random API-server bearer key. Never reuse another instance's credential.
 
-Inspect the actual host CPU, accelerators, available memory and existing workload
-requests before reserving resources. Kubernetes allocatable memory is not free
-memory. On this cluster node-exporter/Prometheus provides live memory figures;
-the Metrics API is not installed. Check sustained memory and CPU pressure while
-benchmarking, and abort before household workloads are affected.
+Anthropic's [workspace limits](https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits)
+provide a monthly billing ceiling. Set and verify that limit in the provider
+console before enabling provider egress. An additional API key in an existing
+workspace does not create an independent budget. Billing is in USD; agree the
+provider ceiling separately from any allowance expressed in another currency,
+including exchange-rate and tax headroom. Keep account IDs, allowances and billing
+configuration private. Increases require the operator; there is no automatic
+spending increase based on activity. No billing limit is claimed to be configured
+by these manifests.
 
-An evaluation server needs a single inference slot, a local preloaded model,
-resource and time limits, a default-deny network policy and operator-only
-localhost access. Do not expose its built-in web UI. Monitor resource use outside
-the model process. A failed or slow benchmark is a reason to stop, rather than
-reduce isolation or silently select a cloud provider.
-
-`scripts/verify-hermes-local-model.py` probes an already provisioned llama.cpp
-server through a localhost port-forward. It does not start a server, download a
-model, execute tool calls, enable accounts or alter the cluster. On macOS/Linux:
+Credentials for this instance stay out of Git, including encrypted manifests.
+After the isolated namespace and deny policy have been prepared through the
+reviewed deployment procedure, run from a trusted operator terminal:
 
 ```sh
-# Choose an administrator-private directory outside every Git checkout.
-mkdir -m 700 /absolute/private/evaluation
-python3 scripts/verify-hermes-local-model.py \
-  --endpoint http://127.0.0.1:18080 \
-  --model approved-local-model \
-  --report-directory /absolute/private/evaluation
+python3 scripts/configure-hermes-local-credentials.py
 ```
 
-The server must expose `/props`, `/v1/models` and `/v1/chat/completions`. The
-exact model alias must be its only advertised model. The probe requires 65,536
-allocated context tokens and one slot. It rejects redirects and ignores proxy
-settings. Requests run sequentially, with at most 128 output tokens each, a
-60-second socket timeout (maximum 120), and a 600-second wall deadline. The wall
-deadline stops the client; the operator must also bound the server lifetime and
-confirm that abandoned requests stop. A read timeout alone is not a server job
-runtime limit.
+The helper prompts without echo, generates the separate API-server key and
+creates `hermes-local/hermes-local-credentials` through Kubernetes stdin after
+checking that the namespace has only its namespace-wide deny policy. Values
+stay out of files, arguments and output. It refuses to overwrite an existing
+Secret, and neither creates a namespace nor starts anything. Secure restoration
+and rotation of this out-of-band Secret belong in the private operator runbook.
+Allowing provider traffic, changing replicas and including the backend in Flux
+belong to a reviewed activation change. Do not apply or scale this directory as
+an activation shortcut.
 
-The tool-schema probe requests a harmless arithmetic function as structured
-data; nothing is executed. This checks schema compatibility, not reliable tool
-use in a real workflow. The remaining synthetic cases cover teaching, privacy,
-distress, capability boundaries and general-audience content. They are a small
-smoke test, not a safety certification. Reports retain replies and timings for
-human review, are created mode 0600 in an existing owned mode 0700 directory,
-and are refused inside Git checkouts (including worktrees). Output contains only
-fixed diagnostics. Do not upload reports to issues, CI, dashboards or PRs.
+An ordinary Deployment owns this one foreground gateway and its restart/health
+checks. The image's s6/root bootstrap is bypassed, so both init and application
+run as UID/GID 10000 with a read-only root filesystem, no capabilities, no token
+and no host mounts. A small PID-1 launcher forwards shutdown and reaps adopted
+children; the gateway runs as its child. The runtime PVC uses the existing
+retained, local-only `longhorn-hdd` class. It is separate from every other
+instance and is **not** an independent audit backup.
 
-A successful exit means **technical probes passed**. Every report still records
-`safety_review: required` and `activation_approved: false`. Review actual replies,
-repeat adversarial evaluations, measure cold/warm latency and long-conversation
-performance, and test internet loss and model failure before proceeding. The
-probe checks advertised allocated context; it does not fill 64k tokens or prove
-long-context quality, memory headroom, offline operation or network isolation.
+Bootstrap creates the workspace and private log directory, resets runtime
+configuration to an empty operator-owned base and seals the policy in a
+read-only mount. Conversation state is preserved. Imported credential files or
+profiles make bootstrap fail. Hermes's own auth cache uses its supported
+symlink target in a separate memory-backed emptyDir, reset on pod initialization;
+cached keys stay off the persistent conversation volume. Tool discovery runs before building the global
+deny list: the pinned image adds an A2A toolset during platform discovery.
+Every registered platform gets an explicit empty tool list, and every discovered
+toolset is globally denied. Startup independently verifies both the per-platform
+resolution and the broadest tool selection. A missing deny entry stops startup.
+Plugins, MCP, external memory and automatic session pruning are disabled. This
+increment offers no jobs, coding tools or memory-management interface.
 
-## Runtime findings to verify before a backend increment
+Hermes requires a native control API in addition to its OpenAI-compatible API.
+The former is pinned to **127.0.0.1:8643** and must never be routed or forwarded.
+Port 8642 is the operator API; it has privileged session/job operations and must
+not be given directly to an end-user frontend. A future narrow server API must
+authorize every allowed action. The namespace denies all ingress and egress,
+including DNS and the provider, so this stage cannot make model calls.
+
+Both the namespace and pod opt out of Vector with `vector.dev/exclude: 'true'`,
+which the source [supports by default](https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/#pod-exclusion).
+The launcher redirects stdout/stderr to private runtime storage before importing
+the gateway. Verify the exclusion live before handling private content. Process
+logs currently remain on the runtime volume; retention, rotation and independent
+archive protection must be implemented before activation.
+
+## Offline runtime check
+
+With the reviewed image already present in Docker:
+
+```sh
+python3 scripts/verify-hermes-local-runtime.py
+```
+
+This uses the exact manifest image, `--network none`, synthetic credentials and
+disposable Docker volumes. A fixture helper prepares volume ownership to emulate
+kubelet's fsGroup; the actual init and gateway containers both run non-root with
+the manifest's restrictions. It checks startup, tool denial, listeners, bearer
+authentication, SQLite integrity after shutdown, reinitialization and an empty
+persisted session across restart, and absence of gateway output in container logs.
+The pinned upstream gateway deliberately exits 1 on SIGTERM; the check requires
+its completed teardown marker and a consistent database as well as that exit code.
+It makes no model calls or downloads. Failure diagnostics
+contain only synthetic test activity and remain in a private temporary directory
+outside Git. The test cleans up its containers and volumes.
+
+This check does not prove a paid model response, complete conversation/routine
+persistence, Kubernetes network enforcement, spending limits, frontend
+authorization, safety or backup/restore. It runs the Docker host's architecture;
+an activation check must also cover the target cluster's architecture. Those
+remain activation gates.
+
+## Upstream runtime references
 
 The current repository pins Hermes v1.0.8. Its upstream tag resolves to
 `a6a705983d77be85fa50121eb5f7768f4f6c321d`:
@@ -102,8 +141,8 @@ labels after provisioning. Consistent SQLite online backups, archive validation,
 restore testing and retention across all copies remain separate activation
 requirements; snapshotting a live file is not the backup procedure.
 
-Subsequent increments must keep model and backend egress denied, mount no shared
-data or credentials, provide an authenticated server-side action allowlist,
+Subsequent increments must restrict backend egress to the approved provider,
+mount no shared data or credentials, provide an authenticated server-side action allowlist,
 and verify direct bypass attempts. Do not activate while model suitability,
 non-root startup, private logging/backup, authorization, safe jobs, retention or
 safety review remains unresolved. Reuse Authentik and the internal Gateway only
@@ -117,6 +156,6 @@ python3 scripts/verify-cluster.py
 python3 scripts/verify-releases.py --base origin/main
 ```
 
-Unit tests use a synthetic local HTTP server and require no model or cluster.
-The cluster and Helm checks validate the existing active tree; this directory
-has no deployable resources yet.
+Unit tests use synthetic state and `kubectl kustomize`;
+they require no model or live cluster. The cluster check also renders the inactive
+backend. The Helm check validates the active tree; this directory adds no HelmRelease.

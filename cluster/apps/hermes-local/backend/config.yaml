@@ -1,0 +1,57 @@
+# All runtime configuration is operator-owned for this isolated instance.
+# The bootstrap adds every image-registered toolset to the global deny list.
+model:
+  provider: anthropic
+  default: claude-sonnet-5-5
+  base_url: https://api.anthropic.com
+fallback_model: []
+fallback_providers: []
+providers: {}
+toolsets: []
+mcp_servers: {}
+plugins:
+  enabled: []
+quick_commands: {}
+max_concurrent_sessions: 1
+max_live_sessions: 1
+agent:
+  max_turns: 1
+  run_budget_seconds: 90
+  gateway_timeout: 120
+  agent_cache:
+    max_size: 1
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+  provider: ''
+checkpoints:
+  enabled: false
+sessions:
+  # Retention is an activation decision, not an unreviewed default.
+  auto_prune: false
+  auto_archive: false
+approvals:
+  mode: manual
+  cron_mode: deny
+  single_query_mode: deny
+  unattended_mode: deny
+cron:
+  allow_agent_scheduling: false
+delegation:
+  orchestrator_enabled: false
+  fallback_providers: []
+  inherit_mcp_toolsets: false
+security:
+  redact_secrets: true
+platforms:
+  api_server:
+    enabled: true
+    extra:
+      host: 0.0.0.0
+      port: 8642
+gateway:
+  multiplex_profiles: false
+  # Hermes's required native control API stays on loopback, at a known port.
+  api_port: 8643
+webapp:
+  enabled: false

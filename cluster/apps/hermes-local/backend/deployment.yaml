@@ -1,0 +1,149 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-local
+spec:
+  # Also absent from cluster/apps/kustomization.yaml: activation is separate.
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-local
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hermes-local
+        vector.dev/exclude: 'true'
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: configure
+          image: &image nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+          command: [/opt/hermes/.venv/bin/python, /etc/hermes-local/bootstrap.py]
+          env:
+            - name: HOME
+              value: /opt/data/home
+            - name: HERMES_HOME
+              value: /opt/data/home
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: '1'
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+            - name: runtime
+              mountPath: /etc/hermes-local
+              readOnly: true
+            - name: managed
+              mountPath: /run/hermes-managed
+            - name: auth-cache
+              mountPath: /run/hermes-auth
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: hermes
+          image: *image
+          # Bypass the image's root/s6 bootstrap. Kubernetes supervises this one
+          # foreground process; no dashboard or secondary profile gateways.
+          command: [/opt/hermes/.venv/bin/python, /etc/hermes-local/launch.py]
+          workingDir: /opt/data/home/workspace
+          env:
+            - name: HOME
+              value: /opt/data/home
+            - name: HERMES_HOME
+              value: /opt/data/home
+            - name: HERMES_MANAGED_DIR
+              value: /etc/hermes
+            - name: HERMES_WRITE_SAFE_ROOT
+              value: /opt/data/home/workspace
+            - name: HERMES_DASHBOARD
+              value: '0'
+            - name: HERMES_ENABLE_PROJECT_PLUGINS
+              value: '0'
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-local-credentials
+                  key: ANTHROPIC_API_KEY
+            - name: API_SERVER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-local-credentials
+                  key: API_SERVER_KEY
+          securityContext: *security
+          ports:
+            - name: api
+              containerPort: 8642
+          startupProbe:
+            httpGet:
+              path: /health
+              port: api
+            failureThreshold: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: api
+            failureThreshold: 6
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: '1'
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+            - name: runtime
+              mountPath: /etc/hermes-local
+              readOnly: true
+            - name: managed
+              mountPath: /etc/hermes
+              readOnly: true
+            - name: auth-cache
+              mountPath: /run/hermes-auth
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: hermes-local-data
+        - name: runtime
+          configMap:
+            name: hermes-local-runtime
+        - name: managed
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: auth-cache
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi

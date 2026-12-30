@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-local-data
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  # Existing retained, local-only class, outside off-site recurring backups.
+  # This is runtime storage, not the independent audit archive.
+  storageClassName: longhorn-hdd
+  resources:
+    requests:
+      storage: 5Gi

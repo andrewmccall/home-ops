@@ -1,10 +1,10 @@
 name: Validate cluster manifests
 on:
   pull_request:
-    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/verify-hermes-local-model.py', 'tests/test_*.py', '.github/workflows/validate-cluster.yaml']
+    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/*hermes-local-*.py', 'tests/test_*.py', '.github/workflows/validate-cluster.yaml']
   push:
     branches: [main]
-    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/verify-hermes-local-model.py', 'tests/test_*.py', '.github/workflows/validate-cluster.yaml']
+    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/*hermes-local-*.py', 'tests/test_*.py', '.github/workflows/validate-cluster.yaml']
   merge_group:
 permissions:
   contents: read
