@@ -31,6 +31,15 @@ A user in neither group cannot open any app. Add a person in the Authentik admin
 | Grafana | Its own OIDC login (`auth.generic_oauth` in `monitoring/grafana/helmrelease.yaml`); role from the `groups` claim on every login. The local `admin` login stays as the way in when Authentik is down. | `monitoring/grafana/oidc.sops.yaml` |
 | Longhorn UI | No login of its own: an Envoy `SecurityPolicy` (`core/longhorn/securitypolicy.yaml`) logs in before the route. | `core/longhorn/oidc.sops.yaml` |
 | Home Assistant and ESPHome code-servers | The same, one client for both hosts (`house/code-servers-securitypolicy.yaml`); admins only. | `house/code-servers-oidc.sops.yaml` |
+| Hermes native clients | Hermes's self-hosted OIDC login with public-client PKCE; admins only. It uses the private identity listener on port 4443. | No client secret |
+
+The internal Gateway also serves an identity-only HTTPS listener on port 4443.
+Only routes from namespaces labelled `home-ops.andrewmccall.com/identity-routes`
+may attach; Authentik is the sole namespace with that label. Its route attaches
+to both the normal HTTPS listener and this one. Authentik derives OIDC issuer and
+endpoint URLs from the request host, including its port, so clients using the
+identity listener must consistently configure that issuer. Existing OIDC apps
+continue using their existing port-443 issuers.
 
 ### Adding an app
 

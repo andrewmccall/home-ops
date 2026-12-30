@@ -11,6 +11,17 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: networking
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              app.kubernetes.io/component: proxy
+      ports:
+        - protocol: TCP
+          port: 9120
+    - from:
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: house
           podSelector:
             matchLabels:
@@ -20,6 +31,19 @@ spec:
         - protocol: TCP
           port: 8642
   egress:
+    # Identity-only listener: the ordinary internal HTTPS listener also routes
+    # household apps, so it is not the login backchannel allowance.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: networking
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              app.kubernetes.io/component: proxy
+      ports:
+        - protocol: TCP
+          port: 4443
     - to:
         - namespaceSelector:
             matchLabels:

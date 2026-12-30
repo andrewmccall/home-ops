@@ -26,7 +26,15 @@ spec:
   telemetry:
     accessLog:
       settings:
-        - format:
+        - matches:
+            # Native paths carry conversation IDs. The identity-only listener's
+            # sign-in activity stays out of shared access logs too. Match host
+            # case-insensitively and allow explicit ports in native URLs.
+            - >-
+              !(":authority" in request.headers) ||
+              (!request.headers[":authority"].matches("(?i)^hermes(-local)?[.].*") &&
+              !request.headers[":authority"].matches("(?i)^auth[.].*:4443$"))
+          format:
             type: JSON
             json:
               "start_time": "%START_TIME%"
@@ -154,6 +162,22 @@ spec:
     - type: IPAddress
       value: ${INTERNAL_GATEWAY_IP}
   listeners:
+    # A separate port on the existing proxy gives isolated workloads an OIDC
+    # backchannel without access to routes on the household HTTPS listener.
+    - name: identity
+      hostname: auth.${DOMAIN}
+      protocol: HTTPS
+      port: 4443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ingress-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              home-ops.andrewmccall.com/identity-routes: 'true'
     - name: https
       protocol: HTTPS
       port: 443

@@ -29,6 +29,18 @@ hostnames:
   - my-app.${DOMAIN}
 ```
 
+The existing internal proxy additionally serves HTTPS port 4443 for identity.
+That listener accepts only `auth.${DOMAIN}` and routes from namespaces labelled
+`home-ops.andrewmccall.com/identity-routes: 'true'`; only Authentik has the label.
+Workloads needing OIDC can allow this proxy port without also reaching household
+routes on port 443. This reuses the internal proxy and certificate. It is not a
+public tunnel endpoint. Ordinary applications keep their existing listeners.
+
+The internal proxy's access-log filter excludes native Hermes hostnames and the
+identity-only authority on port 4443, keeping conversation identifiers and these
+sign-in requests out of shared access logs. It preserves logs for other routes
+and requests without an HTTP authority. This does not filter Authentik's own logs.
+
 DNS records follow the routes: add, change or delete a route and its records follow within
 a minute. No tunnel or DNS setting needs editing.
 

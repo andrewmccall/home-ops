@@ -11,6 +11,9 @@ spec:
     - name: internal
       namespace: networking
       sectionName: https
+    - name: internal
+      namespace: networking
+      sectionName: identity
   hostnames:
     - auth.${DOMAIN}
   rules:

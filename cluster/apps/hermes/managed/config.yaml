@@ -11,6 +11,21 @@ terminal:
 # raise the bar rather than contain a determined injection.
 security:
   redact_secrets: true
+# Native clients are owner interfaces. Authentik admits administrators only.
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9120
+  public_url: https://hermes.${DOMAIN}
+dashboard:
+  trusted_proxies: ["${K8S_CLUSTER_CIDR}"]
+  oauth:
+    provider: self-hosted
+    self_hosted:
+      issuer: https://auth.${DOMAIN}:4443/application/o/hermes/
+      client_id: hermes
+      client_secret: ''
+      scopes: openid profile offline_access
 approvals:
   timeout: 300
   deny:

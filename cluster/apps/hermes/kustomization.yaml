@@ -7,6 +7,7 @@ resources:
   - sandbox.yaml
   - networkpolicy.yaml
   - service.yaml
+  - webapp.yaml
 configMapGenerator:
   # Read-only at /etc/hermes: settings Hermes cannot change (managed scope).
   - name: hermes-managed

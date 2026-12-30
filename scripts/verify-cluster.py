@@ -92,13 +92,21 @@ def main():
     assert mcp['url'] == 'http://home-assistant-app.house.svc:8123/api/mcp'
     assert mcp['headers']['Authorization'] == 'Bearer $${HOME_ASSISTANT_TOKEN}', 'MCP credential reference must survive Flux substitution'
     policy = next(d for d in apps if d['kind'] == 'NetworkPolicy' and d['metadata']['name'] == 'hermes')
-    assert policy['spec']['ingress'] == [{
+    assert [rule for rule in policy['spec']['ingress'] if rule['ports'] == [{'protocol': 'TCP', 'port': 8642}]] == [{
         'from': [{
             'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'house'}},
             'podSelector': {'matchLabels': {'app.kubernetes.io/instance': 'home-assistant', 'app.kubernetes.io/controller': 'home-assistant'}},
         }],
         'ports': [{'protocol': 'TCP', 'port': 8642}],
     }]
+    assert len(policy['spec']['ingress']) == 2, 'Only scoped voice and native proxy ingress are allowed'
+    assert {
+        'from': [{
+            'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'networking'}},
+            'podSelector': {'matchLabels': {'gateway.envoyproxy.io/owning-gateway-name': 'internal', 'app.kubernetes.io/component': 'proxy'}},
+        }],
+        'ports': [{'protocol': 'TCP', 'port': 9120}],
+    } in policy['spec']['ingress'], 'Only the internal proxy may reach the native owner listener'
     assert {
         'to': [{
             'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'house'}},
