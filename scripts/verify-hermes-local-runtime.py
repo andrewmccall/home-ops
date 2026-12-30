@@ -165,6 +165,42 @@ with sqlite3.connect('file:/opt/data/home/state.db?mode=ro',uri=True) as connect
                 # SQLite mode=ro still needs writable SHM sidecars on a WAL DB.
                 # This is the stopped disposable fixture, not an audit backup.
                 '--volume', f'{data_volume}:/opt/data', '--entrypoint', PYTHON, image, '-c', stopped)
+            retention = '''
+import pathlib,sqlite3,time
+from hermes_cli.config import load_config
+from gateway.run import _housekeeping_state_db_maintenance
+config=load_config()['sessions']
+assert config['auto_prune'] is True and config['retention_days']==90
+home=pathlib.Path('/opt/data/home')
+project=home/'workspace/keep.txt'
+project.write_text('Synthetic project artifact')
+old=time.time()-91*86400
+recent=time.time()-86400
+with sqlite3.connect(home/'state.db') as connection:
+    for name,stamp,ended,pinned,archived,parent in (
+        ('expired',old,old,0,0,None),('recent',recent,recent,0,0,None),
+        ('active',old,None,0,0,None),('pinned',old,old,1,0,None),
+        ('archived',old,old,0,1,None),('ancestor',old,old,0,0,None),
+        ('continuation',recent,recent,0,0,'ancestor')):
+        connection.execute('INSERT INTO sessions '
+            '(id,source,started_at,ended_at,last_activity_at,pinned,archived,parent_session_id) '
+            'VALUES (?,?,?,?,?,?,?,?)',(name,'api_server',stamp,ended,stamp,pinned,archived,parent))
+        connection.execute('INSERT INTO messages(session_id,role,content,timestamp) VALUES (?,?,?,?)',
+            (name,'user','Synthetic retention fixture',stamp))
+    connection.execute("UPDATE sessions SET end_reason='compression' WHERE id='ancestor'")
+    connection.execute("DELETE FROM state_meta WHERE key='last_auto_prune'")
+_housekeeping_state_db_maintenance()
+with sqlite3.connect(home/'state.db') as connection:
+    retained={row[0] for row in connection.execute('SELECT id FROM sessions')}
+    assert not {'expired','archived'} & retained, 'expired session retained'
+    assert {'recent','active','pinned','ancestor','continuation'}<=retained, retained
+    assert connection.execute("SELECT count(*) FROM messages WHERE session_id='expired'").fetchone()[0]==0
+    assert connection.execute('PRAGMA quick_check').fetchall()==[('ok',)]
+assert project.read_text()=='Synthetic project artifact'
+print('PASS: native 90-day cleanup removed expired/archived history and preserved recent/active/pinned threads, live lineages and project files')
+'''
+            result = run('run', '--rm', *common, *managed, image, '-c', retention)
+            print(result.stdout.strip())
             # A replacement pod reruns its init container against the same PVC.
             run('run', '--rm', *common, '--volume', f'{managed_volume}:/run/hermes-managed',
                 image, '/etc/hermes-local/bootstrap.py')

@@ -98,7 +98,7 @@ deny list: the pinned image adds an A2A toolset during platform discovery.
 Every registered platform gets an explicit empty tool list, and every discovered
 toolset is globally denied. Startup independently verifies both the per-platform
 resolution and the broadest tool selection. A missing deny entry stops startup.
-Plugins, MCP, external memory and automatic session pruning are disabled. This
+Plugins, MCP and external memory are disabled. This
 increment offers no jobs, coding tools or memory-management interface.
 
 Hermes requires a native control API in addition to its OpenAI-compatible API.
@@ -112,8 +112,26 @@ Both the namespace and pod opt out of Vector with `vector.dev/exclude: 'true'`,
 which the source [supports by default](https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/#pod-exclusion).
 The launcher redirects stdout/stderr to private runtime storage before importing
 the gateway. Verify the exclusion live before handling private content. Process
-logs currently remain on the runtime volume; retention, rotation and independent
-archive protection must be implemented before activation.
+logs currently remain on the runtime volume; log retention, rotation and protected
+archive handling must be implemented before activation.
+
+## Conversation cleanup
+
+Conversation history stays on the dedicated runtime volume. Managed configuration
+enables Hermes's native cleanup of ended conversations inactive for 90 days, with
+a 24-hour minimum interval between sweeps. Active conversations and pinned sessions
+are preserved under the upstream pruning rules. Archived conversations are eligible
+for automatic cleanup too: archiving is not a durable keep flag. Compression
+lineages are treated together; a recent continuation preserves its older segments.
+This is an inactivity policy, not a maximum age for every stored message.
+
+The gateway runs maintenance on its housekeeping timer; CLI/cron startup paths
+also consult the same managed settings. Eligible transcript files and session
+media are handled by Hermes's own pruning cleanup. Optional SQLite compaction is
+limited to once per 30 days and depends on free pages and other database holders.
+This does not establish a deletion policy for process logs, job outputs, exports
+or backups. Those copies require their own verified cleanup before activation.
+Project workspace files remain independent of conversation retention.
 
 ## Offline runtime check
 

@@ -27,8 +27,12 @@ memory:
 checkpoints:
   enabled: false
 sessions:
-  # Retention is an activation decision, not an unreviewed default.
-  auto_prune: false
+  # Prune ended, inactive conversations (including archived); active/pinned remain.
+  auto_prune: true
+  retention_days: 90
+  min_interval_hours: 24
+  vacuum_after_prune: true
+  min_vacuum_interval_days: 30
   auto_archive: false
 approvals:
   mode: manual

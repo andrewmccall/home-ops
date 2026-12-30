@@ -46,6 +46,13 @@ class BackendTest(unittest.TestCase):
         self.assertTrue(all(value == [] for value in result['platform_toolsets'].values()))
         self.assertNotIn('disabled_toolsets', self.base['agent'])
 
+    def test_conversation_cleanup_is_managed_and_preserves_active_threads(self):
+        result = bootstrap.locked_policy(self.base, ['terminal'], ['cli'])
+        self.assertTrue(result['sessions']['auto_prune'])
+        self.assertEqual(result['sessions']['retention_days'], 90)
+        self.assertEqual(result['sessions']['min_interval_hours'], 24)
+        self.assertFalse(result['sessions']['auto_archive'])
+
     def test_bootstrap_preserves_conversations_but_replaces_configuration(self):
         with tempfile.TemporaryDirectory() as temporary:
             home, managed = Path(temporary) / 'home', Path(temporary) / 'managed'
