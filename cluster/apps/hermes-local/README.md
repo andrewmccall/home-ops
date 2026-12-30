@@ -48,7 +48,10 @@ connects to the native Webapp listener (default port 9120), rather than the
 OpenAI-compatible API on 8642. A subsequent increment must expose that operator
 listener over authenticated HTTPS through the existing internal Gateway, reachable
 on the LAN and private VPN. This backend keeps it disabled until that access is
-implemented and verified. Keep the loopback-only native control port 8643 private.
+implemented and verified. With Webapp disabled, the native control listener stays
+on loopback port 8643. When Webapp is enabled, the native control protocol moves
+onto its gated listener instead; treating port 9120 as static UI assets alone
+would expose privileged operations. Neither native listener is an end-user API.
 
 Reuse Authentik's existing `admins` group to admit operators to a dedicated
 self-hosted OIDC client. Hermes supports native public-client PKCE sign-in; test
@@ -153,6 +156,28 @@ It makes no model calls or downloads. Failure diagnostics
 contain only synthetic test activity and remain in a private temporary directory
 outside Git. The test cleans up its containers and volumes.
 
+The check also executes the pinned gateway's native maintenance routine against
+synthetic conversation rows. It verifies expired message deletion, preservation
+of active/recent/pinned conversations and live compression lineages, and retention
+of independent project files. Old archived conversations are deleted too.
+
+An optional native-app admission evaluation uses a disposable configuration and
+a synthetic loopback-only OIDC issuer, still with Docker networking disabled:
+
+```sh
+python3 scripts/verify-hermes-local-runtime.py --operator-auth
+```
+
+This leaves the deployment configuration unchanged. It exercises the actual
+Webapp listener, brokered native-client PKCE login, OIDC claim verification and
+a ticket-authenticated native WebSocket, independently of the raw API bearer key.
+Missing/unissued credentials and invalid token claims are refused, and an already
+redeemed authorization code cannot be reused. It does not configure Authentik,
+grant users access or publish a route.
+The real mobile sign-in flow, group admission, HTTPS reverse proxy, WebSocket
+session and exclusion of private route activity from shared telemetry still need
+end-to-end verification before operator access is activated.
+
 This check does not prove a paid model response, complete conversation/routine
 persistence, Kubernetes network enforcement, spending limits, frontend
 authorization, safety or backup/restore. It runs the Docker host's architecture;
@@ -182,8 +207,8 @@ The current repository pins Hermes v1.0.8. Its upstream tag resolves to
 ## Privacy and activation gates
 
 Read the networking, identity, storage and monitoring guides named in root
-`AGENTS.md` before adding resources. Decisions about identity, audit storage,
-retention, UI authorization and approved job types are still pending.
+`AGENTS.md` before adding resources. Restricted UI identity, audit-copy protection,
+log/export/backup retention, UI authorization and approved job types are still pending.
 
 Vector currently collects container stdout/stderr into shared Loki. A private
 instance requires a verified collection exclusion before it emits content,

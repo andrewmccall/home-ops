@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Offline exact-image smoke test with synthetic credentials/state; requires Docker and PyYAML."""
 
+import argparse
 import json
 from contextlib import ExitStack
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import time
 import uuid
@@ -55,11 +57,26 @@ def ready(container):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--operator-auth', action='store_true',
+                        help='Also evaluate native Webapp sign-in against a synthetic loopback-only OIDC provider')
+    args = parser.parse_args()
     deployment = yaml.safe_load((BACKEND / 'deployment.yaml').read_text())
     image = deployment['spec']['template']['spec']['containers'][0]['image']
     # Fetching an image is an operator action, separate from this offline test.
     run('image', 'inspect', image)
     with ExitStack() as cleanup:
+        runtime = BACKEND
+        if args.operator_auth:
+            fixture = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix='hermes-local-operator-')))
+            runtime = fixture / 'runtime'
+            shutil.copytree(BACKEND, runtime)
+            config = yaml.safe_load((runtime / 'config.yaml').read_text())
+            config['webapp'] = {'enabled': True, 'host': '0.0.0.0', 'port': 9120,
+                                'public_url': 'https://hermes-local.invalid'}
+            config['dashboard'] = {'oauth': {'provider': 'self-hosted', 'self_hosted': {
+                'issuer': 'http://127.0.0.1:9444', 'client_id': 'synthetic-operator'}}}
+            (runtime / 'config.yaml').write_text(yaml.safe_dump(config))
         suffix = uuid.uuid4().hex[:12]
         data_volume, managed_volume = 'hermes-local-data-' + suffix, 'hermes-local-policy-' + suffix
         auth_volume = 'hermes-local-auth-' + suffix
@@ -81,7 +98,7 @@ def main():
             '--memory', '2g', '--cpus', '1', '--tmpfs', '/tmp:rw,nosuid,nodev,size=134217728',
             '--env', 'HOME=/opt/data/home', '--env', 'HERMES_HOME=/opt/data/home',
             '--env', 'HERMES_DASHBOARD=0', '--env', 'HERMES_ENABLE_PROJECT_PLUGINS=0',
-            '--volume', f'{data_volume}:/opt/data', '--volume', f'{BACKEND}:/etc/hermes-local:ro',
+            '--volume', f'{data_volume}:/opt/data', '--volume', f'{runtime}:/etc/hermes-local:ro',
             '--volume', f'{auth_volume}:/run/hermes-auth',
             '--entrypoint', PYTHON,
         ]
@@ -111,8 +128,9 @@ for name in ('tcp','tcp6'):
         if fields[3]=='0A':
             address,port=fields[1].split(':')
             listeners.setdefault(int(port,16),set()).add(address)
-assert set(listeners)=={8642,8643}, listeners
-assert listeners[8643]=={'0100007F'}, listeners
+assert set(listeners)==EXPECTED_PORTS, listeners
+if 8643 in EXPECTED_PORTS:
+    assert listeners[8643]=={'0100007F'}, listeners
 assert not pathlib.Path('/var/run/secrets/kubernetes.io/serviceaccount/token').exists()
 assert pathlib.Path('/opt/data/home/auth.json').is_symlink()
 assert pathlib.Path('/opt/data/home/auth.json').resolve()==pathlib.Path('/run/hermes-auth/store/auth.json')
@@ -136,11 +154,18 @@ for platform,enabled,disabled in (('api_server',[],None),('cli',[],denied),
         assert not agent.tools, (platform,agent.valid_tool_names)
     finally:
         agent.close()
-print('PASS: non-root, expected API/control listeners, loopback-only control API, no Kubernetes token or other provider keys, immutable managed policy')
+print('PASS: non-root, expected listeners, no Kubernetes token or other provider keys, immutable managed policy')
 print('PASS: actual API/CLI/cron/delegation agent construction retained zero tool schemas')
 '''
-            result = run('exec', name, PYTHON, '-c', source)
+            # With Webapp enabled, Hermes serves native control on that gated
+            # listener instead of keeping a separate loopback control listener.
+            expected = {8642, 9120} if args.operator_auth else {8642, 8643}
+            result = run('exec', name, PYTHON, '-c', f'EXPECTED_PORTS={expected!r}\n' + source)
             print(result.stdout.strip())
+            if args.operator_auth:
+                probe = (ROOT / 'tests/fixtures/hermes-local-operator-auth.py').read_text()
+                result = run('exec', name, PYTHON, '-c', probe, timeout=60)
+                print(result.stdout.strip())
             created = api(name, '/api/sessions', body={'title': 'Synthetic runtime fixture'})
             if created['status'] != 201:
                 raise RuntimeError('session_creation_failed')
