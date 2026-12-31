@@ -6,7 +6,7 @@ voice services remain. Its existing Ada conversation integration uses the Hermes
 
 This follows the [upstream Hermes Sandbox example](https://agent-sandbox.sigs.k8s.io/docs/use-cases/examples/hermes-agent/).
 The controller and CRD are vendored from Agent Sandbox v1.0.7. Hermes uses
-`nousresearch/hermes-agent:v1.0.8`, pinned by its multi-platform image digest.
+`nousresearch/hermes-agent:v1.1.0`, pinned by its multi-platform image digest.
 `cluster/base/agent-sandbox.yaml` waits for the controller before the apps reconcile.
 
 Hermes stores its home and workspace on a 20 GiB Longhorn volume.
@@ -217,11 +217,17 @@ internal Gateway terminates HTTPS and routes only to the native Webapp on port
 policies. Native WebSockets inherit the internal Gateway's streaming timeout.
 
 Hermes uses its own self-hosted OIDC sign-in, backed by Authentik's `hermes`
-public PKCE client. Only the `admins` group is admitted. An admitted native
+public PKCE client. The `hermes-owners` and `admins` groups are admitted. An admitted native
 client has owner control of this instance; it is not a restricted conversation
 role. A separate instance's owner group must never be bound to this application.
 See [upstream native authentication](https://hermesagent.com/docs/user-guide/features/webapp-auth).
 No shared OIDC client secret or extra proxy login page is involved.
+
+The isolated instance has its own `hermes-uri` client, `hermes-uri-owners`
+group and `https://hermes-uri.${DOMAIN}` hostname. That group's membership does
+not grant access here. See [identity setup](../authentik/README.md#setting-up-native-hermes-access)
+for private account membership and iOS connection steps. URI's identity is
+registered separately from its still-staged gateway deployment.
 
 The issuer is `https://auth.${DOMAIN}:4443/application/o/hermes/`. Port 4443 is
 an identity-only listener on the existing internal Envoy proxy: it routes to
@@ -253,11 +259,13 @@ Hermes pod during an appropriate service window so it reads the managed listener
 and sign-in settings. A Sandbox template update does not roll this existing pod.
 Check the live image first: recreating also adopts the image already pinned in
 Git. Keep both API health and native sign-in checks in the rollout verification.
+Re-run the native authentication runtime proof for the exact pinned image after
+an image update; a passing proof for an earlier image is not rollout evidence.
 The existing home and integrations stay on their current volumes and Secrets.
 
 Verify an unauthenticated request to `/api/sessions` returns 401, complete a real
 administrator sign-in and test a native WebSocket connection. Confirm an account
-outside `admins` is refused by Authentik. Review must cover actual authorization,
+outside both `hermes-owners` and `admins` is refused by Authentik. Review must cover actual authorization,
 not merely the appearance of a login page.
 
 The unauthenticated deployment checks make no model call and read no conversation:

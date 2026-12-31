@@ -97,17 +97,28 @@ class NativeAccessTest(unittest.TestCase):
         self.assertEqual([(doc['metadata']['namespace'], doc['metadata']['name']) for doc in identity_routes], [('authentik', 'authentik')])
         self.assertEqual(identity_routes[0]['spec']['rules'][0]['backendRefs'], [{'name': 'authentik-server', 'port': 80}])
 
-    def test_public_oidc_client_has_exact_redirect_and_admin_admission(self):
+    def test_each_instance_has_an_independent_public_client_and_owner_group(self):
         config = self.get('ConfigMap', 'authentik-blueprints', 'authentik')
         entries = yaml.load(config['data']['blueprints.yaml'], Loader=BlueprintLoader)['entries']
-        provider = next(entry for entry in entries if entry.get('id') == 'hermes-provider')['attrs']
-        self.assertEqual(provider['client_type'], 'public')
-        self.assertNotIn('client_secret', provider)
-        self.assertEqual(provider['redirect_uris'], [{'matching_mode': 'strict', 'url': 'https://hermes.${DOMAIN}/auth/callback'}])
-        self.assertEqual(provider['grant_types'], ['authorization_code', 'refresh_token'])
-        grants = [entry['identifiers']['group'] for entry in entries if entry['model'] == 'authentik_policies.policybinding'
-                  and entry['identifiers']['target'] == 'hermes']
-        self.assertEqual(grants, [['authentik_core.group', ['name', 'admins']]])
+        for instance in ('hermes', 'hermes-uri'):
+            with self.subTest(instance=instance):
+                group = next(entry for entry in entries if entry['model'] == 'authentik_core.group'
+                             and entry['identifiers']['name'] == instance + '-owners')
+                self.assertFalse(group['attrs']['is_superuser'])
+                self.assertNotIn('users', group['attrs'])
+                provider = next(entry for entry in entries if entry.get('id') == instance + '-provider')['attrs']
+                self.assertEqual(provider['client_type'], 'public')
+                self.assertNotIn('client_secret', provider)
+                self.assertEqual(provider['client_id'], instance)
+                self.assertEqual(provider['redirect_uris'], [{'matching_mode': 'strict', 'url': 'https://' + instance + '.${DOMAIN}/auth/callback'}])
+                self.assertEqual(provider['grant_types'], ['authorization_code', 'refresh_token'])
+                grants = [entry['identifiers']['group'] for entry in entries if entry['model'] == 'authentik_policies.policybinding'
+                          and entry['identifiers']['target'] == instance]
+                self.assertEqual(grants, [['authentik_core.group', ['name', 'admins']],
+                                          ['authentik_core.group', ['name', instance + '-owners']]])
+                app = next(entry for entry in entries if entry.get('id') == instance)['attrs']
+                self.assertEqual(app['policy_engine_mode'], 'any')
+                self.assertEqual(app['provider'], instance + '-provider')
         managed = self.get('ConfigMap', 'hermes-managed', 'hermes')
         policy = yaml.safe_load(managed['data']['config.yaml'])
         self.assertEqual(policy['dashboard']['oauth']['provider'], 'self-hosted')
