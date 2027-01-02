@@ -1,0 +1,80 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# UniFi Poller: the gateway's access points, radios, clients and WAN as Prometheus
+# metrics (unpoller_*), read with a view-only UniFi key. Each scrape polls the gateway.
+# It only reads; channels are set by hand (networking/README.md#wi-fi-channels).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: unpoller
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts chart=app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  values:
+    controllers:
+      unpoller:
+        containers:
+          app:
+            image:
+              repository: golift/unifi-poller
+              tag: v5.12.0@sha256:ff716175e63256e8af7782919e6f7ca0dbf2872080f91825c09149ec12e5bce2
+            env:
+              UP_POLLER_QUIET: "true"
+              UP_INFLUXDB_DISABLE: "true"
+              UP_PROMETHEUS_DISABLE: "false"
+              UP_PROMETHEUS_HTTP_LISTEN: 0.0.0.0:9130
+              UP_PROMETHEUS_NAMESPACE: unpoller
+              UP_UNIFI_DEFAULT_URL: https://${ROUTER_IP}
+              UP_UNIFI_DEFAULT_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: unpoller-unifi
+                    key: UNIFI_API_KEY
+              # The gateway's certificate is self-signed.
+              UP_UNIFI_DEFAULT_VERIFY_SSL: "false"
+              UP_UNIFI_DEFAULT_SAVE_SITES: "true"
+              UP_UNIFI_DEFAULT_SAVE_DPI: "false"
+              # Each device-tags request leaves a stream open in UniFi OS and slowly
+              # exhausts the gateway's memory (unpoller/unpoller#1119). No tags are used.
+              UP_UNIFI_DEFAULT_SKIP_DEVICE_TAGS: "true"
+            probes:
+              liveness: {enabled: true, port: 9130, type: TCP}
+              readiness: {enabled: true, port: 9130, type: TCP}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+        pod:
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
+    service:
+      app:
+        controller: unpoller
+        ports:
+          metrics:
+            port: 9130
+    serviceMonitor:
+      app:
+        serviceName: unpoller
+        endpoints:
+          - port: metrics
+            interval: 60s
+            scrapeTimeout: 30s

@@ -14,6 +14,10 @@ Cluster setup and DNS domain: `cluster/README.md`.
   `cluster/apps/networking/README.md`: routes attach to the `internal` or `external` Gateway,
   `external` (public) also needs a namespace label, and pods are reachable from the LAN unless
   a NetworkPolicy closes them.
+- **Wi-Fi and UniFi keys.** Before recommending a Wi-Fi channel, handling a Wi-Fi or
+  Zigbee link-quality alert, or adding a UniFi key, read
+  `cluster/apps/networking/README.md#wi-fi-channels`: 2.4 GHz stays off Zigbee's channel
+  and 5 GHz off radar channels, and channels are set by hand in the UniFi app.
 - **Logins.** Before giving an app a login, or changing users, groups or who may use an app,
   read `cluster/apps/authentik/README.md`: Authentik is the single OIDC login, configured by
   blueprints in git; users live only in Authentik.

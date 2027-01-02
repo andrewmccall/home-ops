@@ -12,4 +12,6 @@ resources:
   - otel-collector
   - alerts
   - mqtt-exporter
+  - unpoller
+  - mcp-grafana
   - smartctl-exporter

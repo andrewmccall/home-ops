@@ -4,11 +4,11 @@
   "workflows": {
     "triage": {
       "template": "sre-triage",
-      "capabilities": ["model.inference", "kubernetes.read"]
+      "capabilities": ["model.inference", "kubernetes.read", "mcp.grafana"]
     },
     "fix": {
       "template": "sre-fix",
-      "capabilities": ["model.inference", "kubernetes.read", "github.pull_request"]
+      "capabilities": ["model.inference", "kubernetes.read", "github.pull_request", "mcp.grafana"]
     }
   }
 }

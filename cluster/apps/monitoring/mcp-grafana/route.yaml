@@ -1,0 +1,22 @@
+---
+# LAN only. Sproozi's gateway reaches MCP servers only over HTTPS with a publicly
+# trusted certificate, which the internal Gateway's *.${DOMAIN} certificate is.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mcp-grafana
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: internal
+      namespace: networking
+      sectionName: https
+  hostnames:
+    - mcp-grafana.${DOMAIN}
+  rules:
+    - backendRefs:
+        - name: mcp-grafana
+          port: 8000
+      # A Loki or range query can outlast Envoy's 15-second default.
+      timeouts:
+        request: 120s
