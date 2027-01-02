@@ -28,7 +28,7 @@ def close_structural_objects(schema):
 
 def main():
     rendered = {}
-    for name in ('flux-system', 'flux-system/flux-system', 'base', 'core', 'core/agent-sandbox', 'crds', 'apps'):
+    for name in ('flux-system', 'flux-system/flux-system', 'base', 'core', 'core/agent-sandbox', 'crds', 'apps', 'apps/hermes-uri/backend'):
         result = subprocess.run(['kubectl', 'kustomize', str(ROOT / 'cluster' / name)], check=True, capture_output=True, text=True)
         documents = [doc for doc in yaml.safe_load_all(result.stdout) if doc]
         for doc in documents:

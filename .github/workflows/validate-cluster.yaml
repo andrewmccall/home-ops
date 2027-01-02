@@ -1,16 +1,18 @@
 name: Validate cluster manifests
 on:
   pull_request:
-    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'tests/test_avahi_relay.py', '.github/workflows/validate-cluster.yaml']
+    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/*hermes-uri-*.py', 'tests/test_*.py', 'tests/fixtures/hermes-uri-*.py', '.github/workflows/validate-cluster.yaml']
   push:
     branches: [main]
-    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'tests/test_avahi_relay.py', '.github/workflows/validate-cluster.yaml']
+    paths: ['cluster/**', 'scripts/verify-cluster.py', 'scripts/verify-releases.py', 'scripts/*hermes-uri-*.py', 'tests/test_*.py', 'tests/fixtures/hermes-uri-*.py', '.github/workflows/validate-cluster.yaml']
   merge_group:
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
