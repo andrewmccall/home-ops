@@ -20,9 +20,17 @@ login leaves the house.
 |---|---|
 | `admins` | Authentik superuser, Grafana server admin, the Longhorn UI, the code-servers |
 | `household` | Grafana Viewer |
+| `hermes-owners` | Owner access to the main Hermes instance only |
+| `hermes-uri-owners` | Owner access to the isolated Hermes URI instance only |
 
-A user in neither group cannot open any app. Add a person in the Authentik admin UI
+A user in none of these groups cannot open any app. Add a person in the Authentik admin UI
 (Directory > Users), then add them to a group.
+
+`admins` also retains admission to both Hermes instances. Membership in either
+Hermes owner group grants no Authentik superuser or household app role, and does
+not admit the user to the other Hermes instance. Native Hermes provides owner
+control within the admitted instance, not separate parent/restricted-user roles.
+Keep actual accounts and group memberships outside Git.
 
 ## Apps using it
 
@@ -31,6 +39,43 @@ A user in neither group cannot open any app. Add a person in the Authentik admin
 | Grafana | Its own OIDC login (`auth.generic_oauth` in `monitoring/grafana/helmrelease.yaml`); role from the `groups` claim on every login. The local `admin` login stays as the way in when Authentik is down. | `monitoring/grafana/oidc.sops.yaml` |
 | Longhorn UI | No login of its own: an Envoy `SecurityPolicy` (`core/longhorn/securitypolicy.yaml`) logs in before the route. | `core/longhorn/oidc.sops.yaml` |
 | Home Assistant and ESPHome code-servers | The same, one client for both hosts (`house/code-servers-securitypolicy.yaml`); admins only. | `house/code-servers-oidc.sops.yaml` |
+| Main Hermes native clients | Public PKCE client `hermes`; `hermes-owners` or `admins`; callback `https://hermes.${DOMAIN}/auth/callback` | No client secret |
+| Hermes URI native clients | Separate public PKCE client `hermes-uri`; `hermes-uri-owners` or `admins`; callback `https://hermes-uri.${DOMAIN}/auth/callback`. Its isolated gateway is staged separately. | No client secret |
+
+Both Hermes clients use the private identity listener on port 4443. Identity
+registration alone creates neither a running gateway nor its DNS record. The
+gateway's internal HTTPRoute creates its LAN DNS record through external-dns;
+register the callback here before enabling that route and listener.
+
+### Setting up native Hermes access
+
+After the relevant gateway has passed deployment and admission checks:
+
+1. Create or select the local account in Directory > Users. Add it to the desired
+   instance's owner group. Add a trusted operator to both groups if both instances
+   are needed; existing `admins` already has access to both. No users are created
+   by the blueprint.
+2. On the LAN or existing private VPN, open Hermes iOS and choose Connect to a
+   Self-Hosted Server. Enter the instance's HTTPS hostname without `:9120` and
+   complete browser sign-in through this Authentik installation.
+3. Verify the instance name and a persisted conversation; repeat for the other
+   connection if needed. Check that an account in only one owner group is refused
+   admission to the other instance, and that unrelated accounts are refused both.
+
+The hostnames are `https://hermes.${DOMAIN}` and
+`https://hermes-uri.${DOMAIN}`. They remain LAN/private-VPN routes; no public
+tunnel is required. Provider credentials belong on the server, not in the app.
+Configure personalities and conversations through the admitted instance; keeping
+accounts, prompts, provider settings and private content out of this public repo
+remains a separate responsibility from configuring group admission.
+
+The internal Gateway also serves an identity-only HTTPS listener on port 4443.
+Only routes from namespaces labelled `home-ops.andrewmccall.com/identity-routes`
+may attach; Authentik is the sole namespace with that label. Its route attaches
+to both the normal HTTPS listener and this one. Authentik derives OIDC issuer and
+endpoint URLs from the request host, including its port, so clients using the
+identity listener must consistently configure that issuer. Existing OIDC apps
+continue using their existing port-443 issuers.
 
 ### Adding an app
 

@@ -6,7 +6,7 @@ voice services remain. Its existing Ada conversation integration uses the Hermes
 
 This follows the [upstream Hermes Sandbox example](https://agent-sandbox.sigs.k8s.io/docs/use-cases/examples/hermes-agent/).
 The controller and CRD are vendored from Agent Sandbox v1.0.7. Hermes uses
-`nousresearch/hermes-agent:v0.22.2`, pinned by its multi-platform image digest.
+`nousresearch/hermes-agent:v1.1.0`, pinned by its multi-platform image digest.
 `cluster/base/agent-sandbox.yaml` waits for the controller before the apps reconcile.
 
 Hermes stores its home and workspace on a 20 GiB Longhorn volume.
@@ -116,7 +116,7 @@ Each speech container mounts its own persistent `/data` cache. The current
 Wyoming Whisper image automatically selects Parakeet for English; the first use
 downloads that model. The cache keeps it across pod replacements.
 
-Hermes v0.22.2's OpenAI-compatible endpoint does not forward client-supplied tools
+Hermes's OpenAI-compatible endpoint does not forward client-supplied tools
 to its agent. Home Assistant's tool selection alone therefore cannot give Hermes
 device control. Instead, Hermes connects to Home Assistant's native MCP Server.
 Configure that integration to expose only the Assist API, using the existing
@@ -199,13 +199,91 @@ kubectl -n hermes exec -it hermes -c hermes -- hermes chat
 
 The API has no route (Ingress or HTTPRoute). NetworkPolicy permits the Home Assistant controller (API) and Alertmanager (webhook) and
 denies other incoming pod traffic. Use a localhost port-forward for laptop access.
-Telegram is the only messaging channel; the dashboard is not configured.
+Telegram is the only messaging channel. The native Webapp has its own
+administrator-only HTTPS route; see below.
 The pod has no Kubernetes service-account token, host mounts or container socket.
 Egress permits cluster DNS, Home Assistant on port 8123, the Sproozi task service on 8443, and public IPv4 HTTPS,
 excluding other private and link-local networks. This allows Anthropic, Telegram and upstream runtime downloads; it is not a
 hostname allowlist. Agent Sandbox manages pod and volume lifecycle.
 This cluster uses its normal container runtime, with no gVisor/Kata RuntimeClass.
 The upstream image bootstraps as root and drops Hermes services to UID 10000.
+
+## Native app and browser sign-in
+
+Connect the official Hermes Mobile or Desktop app to `https://hermes.${DOMAIN}`,
+or open that address in a browser, on the LAN or existing private VPN. The
+internal Gateway terminates HTTPS and routes only to the native Webapp on port
+9120. The voice API on 8642 and alert webhook on 8644 keep their separate ingress
+policies. Native WebSockets inherit the internal Gateway's streaming timeout.
+
+Hermes uses its own self-hosted OIDC sign-in, backed by Authentik's `hermes`
+public PKCE client. The `hermes-owners` and `admins` groups are admitted. An admitted native
+client has owner control of this instance; it is not a restricted conversation
+role. A separate instance's owner group must never be bound to this application.
+See [upstream native authentication](https://hermesagent.com/docs/user-guide/features/webapp-auth).
+No shared OIDC client secret or extra proxy login page is involved.
+
+The isolated instance has its own `hermes-uri` client, `hermes-uri-owners`
+group and `https://hermes-uri.${DOMAIN}` hostname. That group's membership does
+not grant access here. See [identity setup](../authentik/README.md#setting-up-native-hermes-access)
+for private account membership and iOS connection steps. URI's identity is
+registered separately from its still-staged gateway deployment.
+
+The issuer is `https://auth.${DOMAIN}:4443/application/o/hermes/`. Port 4443 is
+an identity-only listener on the existing internal Envoy proxy: it routes to
+Authentik, with the same trusted HTTPS certificate, and cannot route to the
+household apps on port 443. NetworkPolicy grants only this backchannel port.
+Browser and phone sign-in must be able to reach it over the LAN/VPN too.
+
+Native request paths and identity-listener access logs are excluded from shared
+Envoy access logging; metrics and ordinary non-native routes keep their usual
+configuration. This does not change Authentik's own identity storage, events or
+backups. No transcript is placed in Authentik. Push pairing and the mobile
+notification connector are a separate choice and are not enabled here.
+
+Before rollout, make a private rollback checkpoint on the current volume:
+
+```sh
+python3 scripts/backup-hermes-before-native.py
+```
+
+It uses SQLite's online backup API, validates integrity and retains the local
+configuration with private permissions. Missing or corrupt state fails the
+checkpoint. It neither restarts the pod nor exports its contents. This temporary
+checkpoint follows the existing volume's backup policy; it is not independent
+audit storage. Keep its path in private operator notes for rollback, then remove
+it after the rollout has been verified and the recovery window has passed.
+
+After applying the Authentik blueprint and Gateway configuration, recreate the
+Hermes pod during an appropriate service window so it reads the managed listener
+and sign-in settings. A Sandbox template update does not roll this existing pod.
+Check the live image first: recreating also adopts the image already pinned in
+Git. Keep both API health and native sign-in checks in the rollout verification.
+Re-run the native authentication runtime proof for the exact pinned image after
+an image update; a passing proof for an earlier image is not rollout evidence.
+The existing home and integrations stay on their current volumes and Secrets.
+
+Verify an unauthenticated request to `/api/sessions` returns 401, complete a real
+administrator sign-in and test a native WebSocket connection. Confirm an account
+outside both `hermes-owners` and `admins` is refused by Authentik. Review must cover actual authorization,
+not merely the appearance of a login page.
+
+The unauthenticated deployment checks make no model call and read no conversation:
+
+```sh
+python3 scripts/verify-hermes-native-access.py
+```
+
+To verify the access-log filter before rollout, use the internal proxy's reviewed
+digest-pinned Envoy image already present in Docker:
+
+```sh
+python3 scripts/verify-hermes-native-privacy.py --image '<digest-pinned Envoy image>'
+```
+
+The synthetic test runs the actual CEL expression in Envoy and checks native
+authorities are excluded while ordinary authorities remain logged. Both fixture
+containers share a network-disabled namespace and are removed after the test.
 
 ## Sproozi runs
 
